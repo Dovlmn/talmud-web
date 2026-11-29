@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261127100921";</script>
+<script>window.BABLI_BUILD="20261129042830";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -201,6 +201,8 @@ button:disabled{opacity:.4;cursor:default}
 .scrim{position:fixed;inset:0;z-index:20;background:rgb(0 0 0 / .28);display:flex;align-items:flex-start;justify-content:center;
   padding:calc(52px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 12px max(12px,env(safe-area-inset-left,0px))}
 /* any window can be moved by its top strip, so it does not hide what you want to see while writing */
+.segrow{margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
+.segrow button{font-size:.85rem}
 .pdrag{display:flex;justify-content:center;align-items:center;gap:6px;height:20px;margin:-10px -6px 4px;cursor:grab;touch-action:none;user-select:none;
   font-size:.68rem;color:var(--muted)}
 .pdrag::before{content:"";width:44px;height:5px;border-radius:3px;background:var(--muted);opacity:.5}
@@ -750,12 +752,12 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
   /* ---------- reading aids: Steinsaltz, quotations ---------- */
   function setStz(on){ if(on&&!$("stzBtn")) return; stzOn=on; $("stzBtn").setAttribute("aria-pressed",String(on)); flow.classList.toggle("stzon",on); lsSet("stz",on); }
   function loadStz(){ if(Z) return Promise.resolve(); $("stzBtn").textContent="טוען…";
-    return fetch(TR.base+"stz.json").then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(d=>{ Z=d.amudim; $("stzBtn").textContent="שטיינזלץ"; })
+    return fetch(TR.base+"stz.json").then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(d=>{ Z=d.amudim; if(A) segApply(Z,false,SEGOPS); $("stzBtn").textContent="שטיינזלץ"; })
       .catch(()=>{ $("stzBtn").textContent="שטיינזלץ"; setStz(false); }); }
   $("stzBtn").onclick=()=>keepPlace(()=>{ const on=!stzOn; if(on&&rashiOn) setRashi(false); setStz(on); return on?loadStz():null; });
   function setRashi(on){ rashiOn=on; $("rashiBtn").setAttribute("aria-pressed",String(on)); flow.classList.toggle("rashion",on); lsSet("rashi",on); }
   function loadRashi(){ if(RZ) return Promise.resolve(); $("rashiBtn").textContent="טוען…";
-    return fetch(TR.base+"rashi.json").then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(d=>{ RZ=d.amudim; $("rashiBtn").textContent="רש״י"; })
+    return fetch(TR.base+"rashi.json").then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(d=>{ RZ=d.amudim; if(A) segApply(RZ,false,SEGOPS); $("rashiBtn").textContent="רש״י"; })
       .catch(()=>{ $("rashiBtn").textContent="רש״י"; setRashi(false); toast("אין פירוש רש״י למסכת "+TR.he+"."); }); }
   $("rashiBtn").onclick=()=>keepPlace(()=>{ const on=!rashiOn; if(on&&stzOn) setStz(false); setRashi(on); return on?Promise.all([loadRashi(),rscript?rashiFace():null]):null; });
   let rscript=lsGet("rscript",true)!==false;
@@ -810,6 +812,65 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     NOTE_M[a]=Date.now(); lsSetT("notes",NOTES); lsSetT("notes-m",NOTE_M); indexNotes();
     if(dbBase) dbBase.collection("notes").doc("a"+a).set({items:amudNotes(a),m:NOTE_M[a]}).catch(()=>{});
   }
+  /* ---------- my own paragraph division: words moved across a paragraph boundary ----------
+     ops {t,f,k}: k>0 the first k Gemara words of paragraph f+1 join the end of f; k<0 the last -k words of f join the start of f+1.
+     They are replayed on the text when it loads, and notes, summaries, the mark and the reading place move with the words. */
+  let SEGOPS=[];
+  function gwStr(str){ let n=0,d=0; for(const tok of str.split(" ")){ let has=false; for(const ch of tok){ if(ch===SO) d++; else if(ch===SC) d--; else if(d===0&&LET.test(ch)) has=true; } if(has) n++; } return n; }
+  // cut a text before its Gemara word g; markers left open are closed at the cut and opened again after it
+  function cutAt(str,g){ const toks=str.split(" "); let n=0,d=0,idx=toks.length;
+    for(let i=0;i<toks.length;i++){ let has=false; for(const ch of toks[i]){ if(ch===SO) d++; else if(ch===SC) d--; else if(d===0&&LET.test(ch)) has=true; }
+      if(has){ if(n===g){ idx=i; break; } n++; } }
+    let head=toks.slice(0,idx).join(" "), tail=toks.slice(idx).join(" ");
+    const st=[]; let nq=0;
+    for(const ch of head){ if(ch===OPEN||ch===QO){ st.push(ch); if(ch===QO) nq++; } else if(ch===CLOSE||ch===QC){ const o=ch===CLOSE?OPEN:QO; const i=st.lastIndexOf(o); if(i>=0) st.splice(i,1); } }
+    head+=st.slice().reverse().map(c=>c===OPEN?CLOSE:QC).join(""); tail=st.join("")+tail;
+    return [head,tail,nq,st.includes(QO)]; }
+  function segApply(arr,isA,ops){ if(!arr||!ops.length) return; const L=[];
+    for(let a=0;a<arr.length;a++){ if(!arr[a]) continue; for(let u=0;u<arr[a].length;u++) L.push([a,u]); }
+    const get=x=>isA?arr[x[0]][x[1]][1]:arr[x[0]][x[1]], set=(x,v)=>{ if(isA) arr[x[0]][x[1]][1]=v; else arr[x[0]][x[1]]=v; };
+    const ids=x=>isA?(arr[x[0]][x[1]][2]||[]):null, setIds=(x,v)=>{ if(isA&&(v.length||arr[x[0]][x[1]][2])) arr[x[0]][x[1]][2]=v; };
+    for(const op of ops){ const p=L[op.f], q=L[op.f+1]; if(!p||!q||typeof get(p)!=="string"||typeof get(q)!=="string") continue;
+      if(op.k>0){ const [hd,tl,nq,re]=cutAt(get(q),op.k); set(p,(get(p)+" "+hd).trim()); set(q,tl);
+        if(isA){ const Ip=ids(p), Iq=ids(q); setIds(p,Ip.concat(Iq.slice(0,nq))); setIds(q,(re?[Iq[nq-1]]:[]).concat(Iq.slice(nq))); } }
+      else { const n=gwStr(get(p)), m=-op.k; const [hd,tl,nq,re]=cutAt(get(p),n-m); set(p,hd); set(q,(tl+" "+get(q)).trim());
+        if(isA){ const Ip=ids(p), Iq=ids(q); setIds(p,Ip.slice(0,nq)); setIds(q,(re?[Ip[nq-1]]:[]).concat(Ip.slice(nq)).concat(Iq)); } } }
+    if(!isA) arr.__seg=true; }
+  // move words across the boundary of paragraph f and f+1 (k as above), carrying everything that points at them
+  function moveWords(f,k){
+    if(f<0||f+1>=F.length||!gw(f)||!gw(f+1)) return;
+    if(BITE) endBite(); if(MAPQ){ MAPQ=null; flow.classList.remove("mpick"); }
+    const nA=gw(f), m=-k;
+    const mapP=(f0,g0)=>{ if(k>0){ if(f0===f+1) return g0<k?[f,nA+g0]:[f+1,g0-k]; }
+      else { if(f0===f&&g0>=nA-m) return [f+1,g0-(nA-m)]; if(f0===f+1) return [f+1,g0+m]; } return [f0,g0]; };
+    const touched=new Set(), out={};
+    const put=(key,arr)=>{ out[key]=(out[key]||[]).concat(arr); };
+    for(const [key,arr] of Object.entries(NOTES)){ const [a,u,g]=key.split(":").map(Number), fk=flatOf(a,u);
+      if(g>=0){ if(fk===f||fk===f+1){ const [nf,ng]=mapP(fk,g), x=F[nf]; put(x.a+":"+x.u+":"+ng,arr); touched.add(a); touched.add(x.a); } else put(key,arr); continue; }
+      for(const n of arr){ let tgt=key;
+        if(n.sg!=null&&(fk===f||fk===f+1)){ const [nf,ng]=mapP(fk,n.sg), x=F[nf]; n.sg=ng; tgt=x.a+":"+x.u+":-1"; touched.add(a); touched.add(x.a); }
+        if(n.ea!=null){ const ef=flatOf(n.ea,n.eu); if(ef===f||ef===f+1){ const [nf,ng]=mapP(ef,n.eg), x=F[nf]; n.ea=x.a; n.eu=x.u; n.eg=ng; touched.add(a); } }
+        put(tgt,[n]); } }
+    for(const k2 of Object.keys(NOTES)) delete NOTES[k2]; Object.assign(NOTES,out);
+    const mk=curBM(); if(mk&&mk.tr===TR.key){ const fk=flatOf(mk.a,mk.u); if(fk===f||fk===f+1){ const [nf,ng]=mapP(fk,mk.g||0), x=F[nf]; lsSet("bm",{tr:TR.key,a:x.a,u:x.u,g:ng}); BM=curBM(); } }
+    if(ST.plan&&(ST.pos===f||ST.pos===f+1)){ const [nf,ng]=mapP(ST.pos,ST.posG||0); ST.pos=nf; ST.posG=ng; save(); }
+    const op={t:Date.now(),f,k}; SEGOPS.push(op); lsSetT("seg",SEGOPS); storeSeg();
+    segApply(A,true,[op]); if(Z&&Z.__seg) segApply(Z,false,[op]); if(RZ&&RZ.__seg) segApply(RZ,false,[op]);
+    toks.clear(); GWC.clear();
+    for(const i of [f,f+1]){ const x=F[i]; x.w=plain(A[x.a][x.u][1]).split(" ").filter(Boolean).length; }
+    if(touched.size) touched.forEach(a=>storeNotes(a)); else indexNotes();
+    keepPlace(); }
+  function storeSeg(){ if(dbBase) dbBase.collection("meta").doc("seg").set({ops:SEGOPS}).catch(()=>{}); }
+  // ops from another device: take the union; new ones mean the text is laid out again
+  async function syncSeg(myTR){ try{
+      const d=await dbBase.collection("meta").doc("seg").get(); if(myTR!==TR) return;
+      const r=(d&&d.exists!==false&&d.data&&d.data()&&d.data().ops)||[];
+      const mine=new Set(SEGOPS.map(o=>o.t)), theirs=new Set(r.map(o=>o.t));
+      const fresh=r.filter(o=>!mine.has(o.t)), missing=SEGOPS.some(o=>!theirs.has(o.t));
+      if(fresh.length) { SEGOPS=[...SEGOPS,...fresh].sort((x,y)=>x.t-y.t); lsSetT("seg",SEGOPS); }
+      if(missing) storeSeg();
+      if(fresh.length) loadTractate(TR.key,current);
+    }catch(e){} }
   async function syncNotes(myTR){
     try{
       const q=await dbBase.collection("notes").get(); if(myTR!==TR) return;
@@ -860,6 +921,13 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     const wasDone=dayDone(), w=wordsBetween(ST.pos,f)-cg+g;
     ST.pos=f; ST.posG=g; logDay().w+=Math.max(0,w); if(!wasDone&&dayDone()) logDay().done=1;
     save(); endBite(); refreshBadge(); }
+  // move this word (with the words before it) up into the previous paragraph, or (with the words after it) down into the next
+  function segRow(a,u,g){ const f=flatOf(a,u), n=gw(f); if(!n) return null;
+    const up=f>0&&gw(f-1)&&g+1<n, dn=f+1<F.length&&gw(f+1)&&g>0;
+    if(!up&&!dn) return null;
+    return h("div",{class:"row segrow"},
+      up?h("button",{class:"ghost",onclick:()=>{ closePanel(); moveWords(f-1,g+1); toast(g?"המילה ו־"+g+" המילים שלפניה עברו לפסקה הקודמת":"המילה עברה לפסקה הקודמת",null,null,2500); }},g?"↑ מכאן ולמעלה לפסקה הקודמת":"↑ לפסקה הקודמת"):null,
+      dn?h("button",{class:"ghost",onclick:()=>{ closePanel(); moveWords(f,-(n-g)); toast(n-g>1?"המילה ו־"+(n-g-1)+" המילים שאחריה עברו לפסקה הבאה":"המילה עברה לפסקה הבאה",null,null,2500); }},g<n-1?"↓ מכאן ולמטה לפסקה הבאה":"↓ לפסקה הבאה"):null); }
   function bmButton(a,u,g){
     return isBM(a,u,g)?h("button",{onclick:()=>{ setBM(null); closePanel(); keepPlace(); }},"הסרת הסימון")
       :h("button",{onclick:()=>{ setBM(a,u,g); closePanel(); keepPlace(); toast(ST.plan?"סומן: עצרת כאן. הביס הבא יתחיל מכאן ("+pctToday()+"% מהיום).":"סומן: עצרת כאן. הכפתור עם הסימנייה בסרגל יחזיר אותך לכאן."); }},"עצרתי כאן");
@@ -925,6 +993,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     });
     panel.append(h("div",{class:"row"},h("button",{class:"primary",onclick:()=>renderNoteEditor(a,u,g,null)},"טקסט נוסף על המילה"),bmButton(a,u,g),
       h("button",{class:"ghost spacer",onclick:closePanel},"סגירה")));
+    const sr=segRow(a,u,g); if(sr) panel.append(sr);
   }
   function renderNoteEditor(a,u,g,idx,preset){
     panel.innerHTML="";
@@ -947,6 +1016,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     panel.append(ta,grip(ta),chips);
     let armed=false;
     const del=cur?h("button",{class:"ghost",onclick:()=>{ if(!armed){ armed=true; del.textContent="לחץ שוב למחיקה"; return; } ta.value=""; save(); }},"מחיקה"):null;
+    if(!cur){ const sr=segRow(a,u,g); if(sr) setTimeout(()=>panel.append(sr),0); }
     panel.append(h("div",{class:"row"},h("button",{class:"primary",onclick:save},"שמירה"),del,cur?null:bmButton(a,u,g),
       h("button",{class:"ghost spacer",onclick:()=>{ (list.some(n=>!shown(n.t))||list.length>1)&&cur?renderNoteView(a,u,g):closePanel(); }},"ביטול")));
     sync();
@@ -980,7 +1050,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
         const seen=new Set((ST.sums||[]).map(s=>s.d+":"+s.f)); for(const s of d.sums||[]) if(!seen.has(s.d+":"+s.f)) (ST.sums=ST.sums||[]).push(s);
         (ST.sums||[]).sort((x,y)=>x.d-y.d||x.f-y.f);
       }
-      stSynced=true; saveLocal(); notePlanTr(); stDirty=true; flush(); await syncNotes(myTR); if(myTR!==TR) return;
+      stSynced=true; saveLocal(); notePlanTr(); stDirty=true; flush(); await syncNotes(myTR); if(myTR!==TR) return; await syncSeg(myTR); if(myTR!==TR) return;
       refreshBadge(); if(!scrim.hidden&&panelView==="plan") renderPlanForm(); relayout();
     }catch(e){ dbBase=null; }
   }
@@ -1599,6 +1669,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
         fontLoads(fontKey), stzOn?loadStz():rashiOn?loadRashi():null, rashiOn&&rscript?rashiFace():null]);
       if(TR!==t) return;
       A=d.amudim; SG=sg; first=A.findIndex(x=>x&&x.length);
+      SEGOPS=lsGetT("seg",[])||[]; segApply(A,true,SEGOPS); if(Z&&!Z.__seg) segApply(Z,false,SEGOPS); if(RZ&&!RZ.__seg) segApply(RZ,false,SEGOPS);
       buildModel(); loadLocal(); notePlanTr(); loadNotes(); BM=curBM();
       const opts=[]; for(let i=first;i<A.length;i++) if(A[i]) opts.push('<option value="'+i+'">'+short(i)+'</option>');
       $("dafSel").innerHTML=opts.join("");
