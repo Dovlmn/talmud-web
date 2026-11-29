@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261129044825";</script>
+<script>window.BABLI_BUILD="20261129045017";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -948,13 +948,6 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     const wasDone=dayDone(), w=wordsBetween(ST.pos,f)-cg+g;
     ST.pos=f; ST.posG=g; logDay().w+=Math.max(0,w); if(!wasDone&&dayDone()) logDay().done=1;
     save(); endBite(); refreshBadge(); }
-  // move this word (with the words before it) up into the previous paragraph, or (with the words after it) down into the next
-  function segRow(a,u,g){ const f=flatOf(a,u), n=gw(f); if(!n) return null;
-    const up=f>0&&gw(f-1)&&g+1<n, dn=f+1<F.length&&gw(f+1)&&g>0;
-    if(!up&&!dn) return null;
-    return h("div",{class:"row segrow"},
-      up?h("button",{class:"ghost",onclick:()=>{ closePanel(); moveWords(f-1,g+1); toast(g?"המילה ו־"+g+" המילים שלפניה עברו לפסקה הקודמת":"המילה עברה לפסקה הקודמת",null,null,2500); }},g?"↑ מכאן ולמעלה לפסקה הקודמת":"↑ לפסקה הקודמת"):null,
-      dn?h("button",{class:"ghost",onclick:()=>{ closePanel(); moveWords(f,-(n-g)); toast(n-g>1?"המילה ו־"+(n-g-1)+" המילים שאחריה עברו לפסקה הבאה":"המילה עברה לפסקה הבאה",null,null,2500); }},g<n-1?"↓ מכאן ולמטה לפסקה הבאה":"↓ לפסקה הבאה"):null); }
   function bmButton(a,u,g){
     return isBM(a,u,g)?h("button",{onclick:()=>{ setBM(null); closePanel(); keepPlace(); }},"הסרת הסימון")
       :h("button",{onclick:()=>{ setBM(a,u,g); closePanel(); keepPlace(); toast(ST.plan?"סומן: עצרת כאן. הביס הבא יתחיל מכאן ("+pctToday()+"% מהיום).":"סומן: עצרת כאן. הכפתור עם הסימנייה בסרגל יחזיר אותך לכאן."); }},"עצרתי כאן");
@@ -1020,7 +1013,6 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     });
     panel.append(h("div",{class:"row"},h("button",{class:"primary",onclick:()=>renderNoteEditor(a,u,g,null)},"טקסט נוסף על המילה"),bmButton(a,u,g),
       h("button",{class:"ghost spacer",onclick:closePanel},"סגירה")));
-    const sr=segRow(a,u,g); if(sr) panel.append(sr);
   }
   function renderNoteEditor(a,u,g,idx,preset){
     panel.innerHTML="";
@@ -1043,7 +1035,6 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     panel.append(ta,grip(ta),chips);
     let armed=false;
     const del=cur?h("button",{class:"ghost",onclick:()=>{ if(!armed){ armed=true; del.textContent="לחץ שוב למחיקה"; return; } ta.value=""; save(); }},"מחיקה"):null;
-    if(!cur){ const sr=segRow(a,u,g); if(sr) setTimeout(()=>panel.append(sr),0); }
     panel.append(h("div",{class:"row"},h("button",{class:"primary",onclick:save},"שמירה"),del,cur?null:bmButton(a,u,g),
       h("button",{class:"ghost spacer",onclick:()=>{ (list.some(n=>!shown(n.t))||list.length>1)&&cur?renderNoteView(a,u,g):closePanel(); }},"ביטול")));
     sync();
