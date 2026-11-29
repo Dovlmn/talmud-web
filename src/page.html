@@ -912,11 +912,15 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     if(b==null) for(const t of TRACTS){ if(!t.ls) continue; const x=lsGet(t.ls+"bm",null); if(x&&typeof x==="object"){ b={...x,tr:t.key}; break; } }
     return b&&typeof b==="object"?b:null; }
   const curBM=()=>{ const b=getBMG(); return b&&b.tr===TR.key?b:null; };
-  function setBM(a,u,g){ lsSet("bm",a==null?"":{tr:TR.key,a,u,g}); BM=curBM();
+  // the first word after a "מתני׳" / "גמ׳" label stands for the start of the paragraph, label included
+  function labelG(a,u,g){ if(g!==1||!A||!A[a]||!A[a][u]) return g; const k=A[a][u][0];
+    const fw=plain(A[a][u][1]).replace(/[\u2063\u2064\uE000-\uE003]/g,"").split(" ")[0].replace(/^[\[(]+|[\])]+$/g,"").replace(/[,:]+$/,"");
+    return (k==="m"&&/^מתני['׳]$/.test(fw))||(k==="g"&&/^גמ['׳]$/.test(fw))?0:g; }
+  function setBM(a,u,g){ if(a!=null) g=labelG(a,u,g); lsSet("bm",a==null?"":{tr:TR.key,a,u,g}); BM=curBM();
     if(a!=null) advanceTo(flatOf(a,u),g); }
   // reading progress jumps to the word where I stopped (only forward, only in the plan's tractate)
   function advanceTo(f,g){
-    g=g||0; const cg=ST.posG||0;
+    g=g||0; if(f!=null&&F[f]) g=labelG(F[f].a,F[f].u,g); const cg=ST.posG||0;
     if(!ST.plan||f==null||f<ST.pos||(f===ST.pos&&g<=cg)) return;
     const wasDone=dayDone(), w=wordsBetween(ST.pos,f)-cg+g;
     ST.pos=f; ST.posG=g; logDay().w+=Math.max(0,w); if(!wasDone&&dayDone()) logDay().done=1;
