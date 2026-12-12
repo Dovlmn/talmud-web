@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261129174244";</script>
+<script>window.BABLI_BUILD="20261212210503";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -203,6 +203,8 @@ button:disabled{opacity:.4;cursor:default}
 /* any window can be moved by its top strip, so it does not hide what you want to see while writing */
 .w.wdmove{background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:3px}
 .u.wdtgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:4px}
+.panel .col{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.panel .col button{text-align:start}
 .segrow{margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
 .segrow button{font-size:.85rem}
 .pdrag{display:flex;justify-content:center;align-items:center;gap:6px;height:20px;margin:-10px -6px 4px;cursor:grab;touch-action:none;user-select:none;
@@ -1073,6 +1075,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
         (ST.sums||[]).sort((x,y)=>x.d-y.d||x.f-y.f);
       }
       stSynced=true; saveLocal(); notePlanTr(); stDirty=true; flush(); await syncNotes(myTR); if(myTR!==TR) return; await syncSeg(myTR); if(myTR!==TR) return;
+      setTimeout(askLag,900);
       refreshBadge(); if(!scrim.hidden&&panelView==="plan") renderPlanForm(); relayout();
     }catch(e){ dbBase=null; }
   }
@@ -1139,17 +1142,64 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     const d=today();
     if(ST.day&&ST.day.d===d&&ST.day.to<=F.length) return {from:ST.day.from,to:ST.day.to,w:wordsBetween(ST.day.from,ST.day.to)};
     const from=ST.pos; if(from>=F.length) return null;
-    const amt=planAmt(), keep=!dbBase||stSynced; let i=from, acc=0;
+    const amt=planAmt()+catchUp(), keep=!dbBase||stSynced; let i=from, acc=0;
     while(i<F.length&&acc<amt){ acc+=F[i].w; i++; }
     // end on the nearer unit edge
     if(i>from+1&&i<=F.length&&acc-amt>amt-(acc-F[i-1].w)) i--;
     if(keep){ ST.day={d,from,to:i}; saveLocal(); stDirty=true; }
     return {from,to:i,w:wordsBetween(from,i)};
   }
+  // catching up: a little extra each day while behind the plan (ST.plan.cu = {per})
+  function catchUp(){ const cu=ST.plan&&ST.plan.cu; if(!cu) return 0; const st=planStatus(); if(!st||st.diff>=0){ delete ST.plan.cu; return 0; } return Math.min(cu.per,-st.diff); }
+  // when today's reading is already fixed: lay its end out again with the new amount
+  function refixToday(){ if(!ST.day||ST.day.d!==today()) return; const from=ST.day.from, amt=planAmt()+catchUp(); let i=from, acc=0;
+    while(i<F.length&&acc<amt){ acc+=F[i].w; i++; } if(i>from+1&&i<=F.length&&acc-amt>amt-(acc-F[i-1].w)) i--; ST.day.to=Math.max(i,from+1); }
+  // behind the plan: once a day, say so and offer to catch up or to move the plan
+  // what the reminders can say: the last thing I wrote, the first words ahead, the sugya I am in, an open question, how far to the siyum
+  function notifStatus(){
+    const base={plan:!!(A&&ST.plan), pct:0, streak:0, unmapped:0};
+    if(!A||!ST.plan) return base;
+    const out={...base, pct:pctToday(), streak:streak(), unmapped:unmappedToday(), he:TR.he};
+    try{
+      const p=todayPortion(), size=biteSize();
+      if(p&&ST.pos<p.to) out.bitesLeft=Math.max(1,Math.round((wordsBetween(ST.pos,p.to)-(ST.posG||0))/size));
+      out.biteWords=size;
+      const s0=lastSummary(); if(s0&&s0.x) out.last=s0.x.length>110?s0.x.slice(0,108)+"…":s0.x;
+      const f=F[ST.pos]; if(f){ const t=gemaraTokens(f.a,f.u).slice(ST.posG||0); let line=[];
+        for(const w of t){ line.push(w); if(/[.?!:]$/.test(w)&&line.length>=3) break; if(line.length>=14){ line.push("…"); break; } }
+        out.next=line.join(" "); out.where=amudName(f.a); }
+      // the nearest title of mine at or before the reading place
+      for(let i=Math.min(ST.pos,F.length-1);i>=Math.max(0,ST.pos-80)&&!out.title;i--){ const x=F[i], m=notesAt(x.a,x.u); if(!m) continue;
+        for(const [g,arr] of [...m].sort((a,b)=>b[0]-a[0])){ if(g<0) continue; const t=arr.find(n=>n.t==="b"); if(t){ out.title=t.x; break; } } }
+      // an open question from what I learned lately
+      const qs=[]; for(let i=Math.max(0,ST.pos-150);i<Math.min(ST.pos,F.length);i++){ const x=F[i], m=notesAt(x.a,x.u); if(!m) continue; for(const [g,arr] of m) if(g>=0) arr.forEach(n=>{ if(n.t==="q") qs.push(n.x); }); }
+      if(qs.length) out.q=qs[qs.length-1].length>100?qs[qs.length-1].slice(0,98)+"…":qs[qs.length-1];
+      const amt=planAmt(); out.daysLeft=Math.ceil(wordsBetween(ST.pos,F.length)/amt);
+      const st=planStatus(); if(st&&st.diff<-amt*0.5) out.lagDays=Math.max(1,Math.round(-st.diff/amt));
+    }catch(e){}
+    return out;
+  }
+  function askLag(){
+    if(!A||!ST.plan||(dbBase&&!stSynced)||!scrim.hidden||BITE||MAPQ) return;
+    const d=today(); if(lsGet("lagAsk",0)===d) return;
+    const st=planStatus(), amt=planAmt(); if(!st||st.diff>-amt*0.5) return;
+    lsSet("lagAsk",d);
+    const lag=-st.diff, days=Math.max(1,Math.round(lag/amt)), spread=Math.min(30,Math.max(2,days*3)), per=Math.ceil(lag/spread);
+    const apply=fn=>{ fn(); ST.m=Date.now(); refixToday(); save(); refreshBadge(); closePanel(); keepPlace(); if(window.BABLI_WEB&&BABLI_WEB.progress) try{ BABLI_WEB.progress(); }catch(e){} };
+    panelView="lag"; panel.innerHTML="";
+    panel.append(h("h2",{id:"panelTitle"},days===1?"פספסת יום":"פספסת כ־"+days+" ימים"),
+      h("p",{},"לפי התוכנית היית אמור להיות עוד "+fmtN(lag)+" מילים קדימה (בערך "+(days===1?"יום אחד":days+" ימים")+"). מה עושים?"),
+      h("div",{class:"col"},
+        h("button",{class:"primary",onclick:()=>apply(()=>{ ST.plan.cu={per:Math.ceil(lag/spread)}; })},"להשלים בהדרגה: עוד "+fmtN(per)+" מילים ביום, במשך "+spread+" ימים"),
+        lag<=amt*1.5?h("button",{onclick:()=>apply(()=>{ ST.plan.cu={per:lag}; })},"להשלים היום (היעד של היום יגדל ב־"+fmtN(lag)+" מילים)"):null,
+        h("button",{onclick:()=>apply(()=>{ ST.plan.adj=(ST.plan.adj||0)+lag; delete ST.plan.cu; })},"לעדכן את התוכנית: להמשיך מכאן בלי פיגור"),
+        h("button",{class:"ghost",onclick:closePanel},"לא עכשיו")));
+    openPanel();
+  }
   function planStatus(){
     if(!ST.plan) return null;
     const t=today(), days=Math.max(0,t-ST.plan.startDay);
-    const read=wordsBetween(ST.plan.startF,ST.pos), exp=days*planAmt();
+    const read=wordsBetween(ST.plan.startF,ST.pos), exp=days*planAmt()-(ST.plan.adj||0);
     return {read,exp,diff:read-exp};
   }
   function logDay(){ const k=isoDay(today()); return ST.log[k]||(ST.log[k]={w:0}); }
@@ -1697,7 +1747,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
       $("dafSel").innerHTML=opts.join("");
       let s=amud; if(s==null){ const v=lsGetT("amud",null); if(v!=null) s=v; } if(s==null||!A[s]) s=first;
       layout(s); refreshBadge();
-      storeP=initStore();
+      storeP=initStore(); if(!dbBase) setTimeout(askLag,1200);
     }catch(e){ flow.innerHTML='<div class="status">לא הצלחתי לטעון את הטקסט. רענן את העמוד ונסה שוב.</div>'; }
   }
   $("trSel").onchange=e=>{ e.target.blur(); loadTractate(e.target.value,null); };
@@ -1706,7 +1756,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
   if(window.BABLI_WEB&&window.BABLI_WEB.init) window.BABLI_WEB.init({h,FONTS,setFont,fontKey:()=>fontKey,relayout,toast,
     reinit:()=>{ prefsDone=false; if(A) storeP=initStore(); }, openBite:()=>{ if(A) jumpToday(); },
     openMap:()=>{ if(A) openEveningMap(); },
-    status:()=>({plan:!!(A&&ST.plan), pct:A&&ST.plan?pctToday():0, streak:A&&ST.plan?streak():0, unmapped:A&&ST.plan?unmappedToday():0})});
+    status:()=>notifStatus()});
   loadTractList().then(()=>{ const hx=parseHashFull(); loadTractate(hx?hx.tr:lsGet("tr","shabbat"),hx?hx.a:null); });
 })();
 </script>

@@ -313,6 +313,22 @@
     } catch (e) { return false; }
   }
   const now0 = () => new Date();
+  // reminder texts: each one a different kind, built from where I am, what I wrote, what comes next
+  function biteMessages(s, today, started) {
+    const q = x => "«" + x + "»", out = [];
+    if (s.last) out.push("בפעם האחרונה למדת: " + q(s.last) + ". בוא נמשיך.");
+    if (s.next) out.push("הביס הבא נפתח ב־" + q(s.next));
+    if (s.title) out.push("אתה בסוגיה " + q(s.title) + ". ביס אחד, כמה דקות?");
+    if (s.q) out.push("שאלה שהשארת פתוחה: " + q(s.q) + ". אולי ההמשך יענה.");
+    if (today && started && s.bitesLeft) out.push(s.pct + "% מהיום כבר מאחוריך. נשארו " + s.bitesLeft + (s.bitesLeft === 1 ? " ביס" : " ביסים") + ".");
+    if (today && !started) out.push("עוד לא התחלת היום. הביס הראשון הוא הכי קשה, ואחריו זה זורם.");
+    if (s.biteWords) out.push("ביס אחד: בערך " + s.biteWords + " מילים. פחות מכוס קפה.");
+    if (s.streak >= 2) out.push("רצף של " + s.streak + " ימים. שווה לשמור עליו.");
+    if (s.daysLeft && s.daysLeft <= 30) out.push("עוד כ־" + s.daysLeft + " ימים לסיום מסכת " + (s.he || "") + ".");
+    if (s.lagDays) out.push("אתה מאחור בכ־" + s.lagDays + (s.lagDays === 1 ? " יום" : " ימים") + ". כל ביס מקטין את הפער.");
+    if (s.where) out.push("מחכה לך ב" + s.where + ". נמשיך משם?");
+    return out.length ? out : ["ביס אחד קטן?"];
+  }
   async function scheduleLocal(s) {
     const L = LN(); if (!L || !ctx) return;
     try {
@@ -344,7 +360,7 @@
       }
       if (evs.length) await L.schedule({ notifications: evs });
       if (notifyCfg.on === false) return;
-      const from = notifyCfg.from ?? 7, to = notifyCfg.to ?? 22, now = new Date(), out = []; let id = 900;
+      const from = notifyCfg.from ?? 7, to = notifyCfg.to ?? 22, now = new Date(), out = []; let id = 900, rot = Math.floor(Math.random() * 7);
       for (let dd = 0; dd < 3; dd++) {
         const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dd);
         if (dd === 0 && s.pct >= 100) continue;
@@ -358,7 +374,10 @@
           if (hh < from) { t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), from).getTime() - 2 * 3600e3; continue; }
           if (hh >= end) break;
           const started = dd === 0 && s.pct > 0;
-          out.push({ id: id++, title: "בבלי", body: (started ? "התחלת היום (" + s.pct + "%). עוד ביס אחד?" : "עוד לא התחלת היום. ביס אחד קטן?") + (s.streak ? " · רצף " + s.streak : ""),
+          // a different message each time (the first of the day mentions a missed day, if there is one)
+          const msgs = biteMessages(s, dd === 0, started), firstOfDay = !out.some(o => new Date(o.schedule.at).getDate() === d.getDate());
+          const body = firstOfDay && s.lagDays && dd > 0 ? "בוקר טוב. " + (msgs.find(m => m.includes("מאחור")) || msgs[0]) : msgs[(rot++) % msgs.length];
+          out.push({ id: id++, title: "בבלי" + (s.where ? " · " + s.where : ""), body,
             schedule: { at: d, allowWhileIdle: true }, channelId: "bites", smallIcon: "ic_stat_babli", extra: { bite: 1 } });
         }
       }
@@ -414,6 +433,8 @@
       }
     },
     blocks() { return [accountBlock(), notifyBlock(), fontBlock()]; },
+    // what the next reminders would say (for checking)
+    sampleMessages() { if (!ctx) return []; const st = ctx.status(); return biteMessages(st, true, st.pct > 0); },
     fullscreen(on) { if (!isNative()) return false; setFs(on); return true; },
     progress
   };
