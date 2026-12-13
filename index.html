@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261213045728";</script>
+<script>window.BABLI_BUILD="20261213050218";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -1513,7 +1513,13 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
       est.textContent=txt; };
     date.onchange=sync; from.onchange=()=>{ if(+at.value<+from.value) at.value=from.value; sync(); }; at.onchange=sync; sync();
     panel.append(est);
-    if(!isNew){ const lt=lateTxt(); if(lt) panel.append(h("p",{class:lt.startsWith("מאחר")?"warnc":"okc"},lt+" לפי התוכנית")); }
+    if(!isNew){ const lt=lateTxt(); if(lt) panel.append(h("p",{class:lt.startsWith("מאחר")?"warnc":"okc"},lt+" לפי התוכנית"));
+      // set the plan to where I am now: no lag and no lead from here on
+      const st0=planStatus();
+      if(st0&&Math.abs(st0.diff)>=1) panel.append(h("div",{class:"row"},h("button",{onclick:()=>{ const st=planStatus(); ST.plan.adj=(ST.plan.adj||0)-st.diff; delete ST.plan.cu;
+        ST.m=Date.now(); refixToday(); save(); refreshBadge(); closePanel(); keepPlace(); if(window.BABLI_WEB&&BABLI_WEB.progress) try{ BABLI_WEB.progress(); }catch(e){}
+        toast("התוכנית עודכנה לפי המקום הנוכחי",null,null,2500); }},"לעדכן את התוכנית לפי המקום הנוכחי"),
+        h("span",{class:"note"},st0.diff<0?"הפיגור יימחק":"ההקדמה תיספר מעכשיו כקצב רגיל"))); }
     let armed=false;
     const del=isNew?null:h("button",{class:"ghost",onclick:()=>{ if(!armed){ armed=true; del.textContent="לחץ שוב למחיקת התוכנית"; return; }
       ST={plan:null,pos:0,log:ST.log,sums:ST.sums,m:Date.now()}; if(lsGet("plantr",null)===TR.key) lsSet("plantr",""); portion=null; endBite(); save(); refreshBadge(); closePanel(); keepPlace(); }},"מחיקת התוכנית");
