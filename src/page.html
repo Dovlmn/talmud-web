@@ -348,6 +348,17 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
   const fmtN=n=>n.toLocaleString("he-IL");
   function dayNum(d){ d=d||new Date(); return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5); }
   const dayDate=n=>{ const d=new Date(n*864e5); return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); };
+  // Hebrew dates in letters, the civil date after them in brackets: "כ״ד בכסלו תשפ״ז (24.12.2026)"
+  function gem(n){ const L=[[400,"ת"],[300,"ש"],[200,"ר"],[100,"ק"],[90,"צ"],[80,"פ"],[70,"ע"],[60,"ס"],[50,"נ"],[40,"מ"],[30,"ל"],[20,"כ"],[10,"י"],[9,"ט"],[8,"ח"],[7,"ז"],[6,"ו"],[5,"ה"],[4,"ד"],[3,"ג"],[2,"ב"],[1,"א"]];
+    let t=""; while(n>=400){ t+="ת"; n-=400; } if(n===15) t+="טו"; else if(n===16) t+="טז"; else { for(const [v,c] of L){ if(v>=400) continue; while(n>=v){ t+=c; n-=v; } } }
+    return t.length>1?t.slice(0,-1)+"״"+t.slice(-1):t+"׳"; }
+  function hebDate(n,civil=true){ const d=dayDate(n);
+    let txt; try{ const parts=Object.fromEntries(new Intl.DateTimeFormat("he-IL-u-ca-hebrew",{day:"numeric",month:"long",year:"numeric"}).formatToParts(d).map(p=>[p.type,p.value]));
+      const day=parseInt(String(parts.day).replace(/\D/g,""),10), yr=parseInt(String(parts.year).replace(/\D/g,""),10);
+      txt=gem(day)+" "+(String(parts.month).startsWith("ב")?parts.month:"ב"+parts.month)+" "+gem(yr%1000);
+    }catch(e){ txt=""; }
+    const c=d.getDate()+"."+(d.getMonth()+1)+"."+d.getFullYear();
+    return txt?(civil?txt+" ("+c+")":txt):c; }
   const isoDay=n=>{ const d=dayDate(n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   const parseIso=s=>{ const [y,m,d]=s.split("-").map(Number); return dayNum(new Date(y,m-1,d)); };
 
@@ -1180,7 +1191,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
   }
   // when the tractate ends at the plan's pace, from where I am now (today counts while today's reading is not done)
   function planEnd(){ const amt=planAmt(), left=wordsBetween(ST.pos,F.length), days=Math.max(1,Math.ceil(left/amt)), t=today(), d0=dayDone()?t+1:t;
-    return {left,days,date:dayDate(d0+days-1).toLocaleDateString("he-IL",{day:"numeric",month:"numeric",year:"numeric"})}; }
+    return {left,days,date:hebDate(d0+days-1)}; }
   function planStatus(){
     if(!ST.plan) return null;
     const t=today(), days=Math.max(0,t-ST.plan.startDay);
@@ -1482,10 +1493,12 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     const date=h("input",{type:"date",id:"startDate",value:isoDay(p.startDay)});
     const posA=F[Math.min(isNew?p.startF:ST.pos,F.length-1)].a;
     const at=h("select",{id:"atSel"},amudOpts(posA));
-    panel.append(h("div",{class:"row"},h("label",{class:"f"},"מתחילים מ",from),h("label",{class:"f"},"בתאריך",date)));
+    const dateH=h("span",{class:"note"},hebDate(p.startDay,false));
+    date.addEventListener("change",()=>{ dateH.textContent=date.value?hebDate(parseIso(date.value),false):""; });
+    panel.append(h("div",{class:"row"},h("label",{class:"f"},"מתחילים מ",from),h("label",{class:"f"},"בתאריך",date),dateH));
     if(!isNew) panel.append(h("div",{class:"row"},h("label",{class:"f"},"הגעתי עד",at),h("span",{class:"note"},"הביס הבא מתחיל מכאן")));
     const est=h("p",{class:"note"});
-    const dfmt=d=>dayDate(d).toLocaleDateString("he-IL",{day:"numeric",month:"numeric",year:"numeric"});
+    const dfmt=d=>hebDate(d);
     const sync=()=>{ const sf=flatOf(+from.value,0), w=wordsBetween(sf,F.length), days=Math.ceil(w/amt);
       const sd=parseIso(date.value||isoDay(today())), same=!isNew&&sf===p.startF&&sd===p.startDay;
       let txt=fmtN(w)+" מילים · "+days+" ימי קריאה";
