@@ -1473,10 +1473,18 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     panel.append(h("div",{class:"row"},h("label",{class:"f"},"מתחילים מ",from),h("label",{class:"f"},"בתאריך",date)));
     if(!isNew) panel.append(h("div",{class:"row"},h("label",{class:"f"},"הגעתי עד",at),h("span",{class:"note"},"הביס הבא מתחיל מכאן")));
     const est=h("p",{class:"note"});
+    const dfmt=d=>dayDate(d).toLocaleDateString("he-IL",{day:"numeric",month:"numeric",year:"numeric"});
     const sync=()=>{ const sf=flatOf(+from.value,0), w=wordsBetween(sf,F.length), days=Math.ceil(w/amt);
-      const end=dayDate(parseIso(date.value||isoDay(today()))+days-1);
-      est.textContent=fmtN(w)+" מילים · "+days+" ימי קריאה · סיום משוער "+end.toLocaleDateString("he-IL",{day:"numeric",month:"numeric",year:"numeric"}); };
-    date.onchange=sync; from.onchange=()=>{ if(+at.value<+from.value) at.value=from.value; sync(); }; sync();
+      const sd=parseIso(date.value||isoDay(today())), same=!isNew&&sf===p.startF&&sd===p.startDay;
+      let txt=fmtN(w)+" מילים · "+days+" ימי קריאה";
+      if(same){
+        // from where I am now: what is left, at today's pace (today counts if today's reading is not done yet)
+        const at0=flatOf(+at.value,0), from0=+at.value===posA?ST.pos:at0, left=wordsBetween(from0,F.length), t=today();
+        const d0=dayDone()&&+at.value===posA?t+1:t, n=Math.max(1,Math.ceil(left/amt));
+        txt+=" · נשארו "+fmtN(left)+" מילים · סיום משוער "+dfmt(d0+n-1);
+      } else txt+=" · סיום משוער "+dfmt(sd+days-1);
+      est.textContent=txt; };
+    date.onchange=sync; from.onchange=()=>{ if(+at.value<+from.value) at.value=from.value; sync(); }; at.onchange=sync; sync();
     panel.append(est);
     if(!isNew){ const lt=lateTxt(); if(lt) panel.append(h("p",{class:lt.startsWith("מאחר")?"warnc":"okc"},lt+" לפי התוכנית")); }
     let armed=false;
@@ -1485,7 +1493,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     panel.append(h("div",{class:"row"},
       h("button",{class:"primary",onclick:()=>{
         const sf=flatOf(+from.value,0), aA=isNew?+from.value:+at.value;
-        ST.plan={startF:sf,startDay:parseIso(date.value||isoDay(today()))};
+        const sd=parseIso(date.value||isoDay(today())), keepAdj=!isNew&&sf===p.startF&&sd===p.startDay;
+        // the same start keeps any plan update or catch-up chosen after missing days
+        ST.plan={startF:sf,startDay:sd,...(keepAdj&&p.adj?{adj:p.adj}:{}),...(keepAdj&&p.cu?{cu:p.cu}:{})};
         if(isNew) ST.pos=sf; else if(aA!==posA) ST.pos=flatOf(aA,0);
         if(isNew||aA!==posA) ST.day=null;
         ST.m=Date.now(); lsSet("plantr",TR.key); save(); portion=null; refreshBadge(); closePanel(); keepPlace();
