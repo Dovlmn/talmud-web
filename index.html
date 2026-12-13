@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261213050712";</script>
+<script>window.BABLI_BUILD="20261213052512";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -203,6 +203,7 @@ button:disabled{opacity:.4;cursor:default}
 /* any window can be moved by its top strip, so it does not hide what you want to see while writing */
 .w.wdmove{background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:3px}
 .u.wdtgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:4px}
+.planend{margin-top:6px}
 .setmenu{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
 .setitem{display:flex;align-items:center;gap:12px;text-align:start;padding:10px 12px;border-radius:12px;min-height:56px}
 .setitem .si{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-weight:700}
@@ -1204,6 +1205,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
         h("button",{class:"ghost",onclick:closePanel},"לא עכשיו")));
     openPanel();
   }
+  // when the tractate ends at the plan's pace, from where I am now (today counts while today's reading is not done)
+  function planEnd(){ const amt=planAmt(), left=wordsBetween(ST.pos,F.length), days=Math.max(1,Math.ceil(left/amt)), t=today(), d0=dayDone()?t+1:t;
+    return {left,days,date:dayDate(d0+days-1).toLocaleDateString("he-IL",{day:"numeric",month:"numeric",year:"numeric"})}; }
   function planStatus(){
     if(!ST.plan) return null;
     const t=today(), days=Math.max(0,t-ST.plan.startDay);
@@ -1707,6 +1711,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
         h("span",{class:"note"},v[3])))))); if(web.font) panel.append(web.font()); }
     if(view==="plan") panel.append(h("div",{class:"block"},h("h3",{},"מסכת "+TR.he),
       ST.plan?h("div",{},"3 דפים ביום · כ־"+fmtN(planAmt())+" מילים · היום: "+pctToday()+"%"+(streak()?" · רצף "+streak():"")):h("div",{class:"note"},"אין עדיין תוכנית"),
+      ST.plan?(()=>{ const e=planEnd(); return h("div",{class:"planend"},"תאריך יעד לסיום המסכת: ",h("b",{},e.date),h("span",{class:"note"}," · נשארו "+fmtN(e.left)+" מילים, כ־"+e.days+" ימים")); })():null,
       h("div",{class:"row"},h("button",{"aria-pressed":String(askSum),onclick:e=>{ askSum=!askSum; lsSet("askSum",askSum); e.currentTarget.setAttribute("aria-pressed",String(askSum)); }},"\"מה למדת?\" אחרי ביס"),
         h("span",{class:"note"},"מה שתכתוב יוצג לך בתחילת הביס הבא")),
       h("div",{class:"row"},h("button",{class:"primary",onclick:()=>renderPlanForm()},ST.plan?"עריכת התוכנית":"יצירת תוכנית"))));
