@@ -433,6 +433,8 @@
       }
     },
     blocks() { return [accountBlock(), notifyBlock(), fontBlock()]; },
+    // the same, by kind, for the settings screens
+    sections() { return { account: accountBlock, notify: notifyBlock, font: fontBlock }; },
     // what the next reminders would say (for checking)
     sampleMessages() { if (!ctx) return []; const st = ctx.status(); return biteMessages(st, true, st.pct > 0); },
     fullscreen(on) { if (!isNative()) return false; setFs(on); return true; },

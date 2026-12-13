@@ -176,6 +176,14 @@ button:disabled{opacity:.4;cursor:default}
 /* any window can be moved by its top strip, so it does not hide what you want to see while writing */
 .w.wdmove{background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:3px}
 .u.wdtgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:4px}
+.setmenu{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.setitem{display:flex;align-items:center;gap:12px;text-align:start;padding:10px 12px;border-radius:12px;min-height:56px}
+.setitem .si{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-weight:700}
+.setitem .st2{display:flex;flex-direction:column;flex:1}
+.setitem .st2 .note{margin:0}
+.setitem .sa{color:var(--muted);font-size:1.3em}
+.sethead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.sethead h2{margin:0}
 .panel .col{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .panel .col button{text-align:start}
 .segrow{margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
@@ -1621,11 +1629,33 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
   function setLine(i,relay){ lhi=Math.max(0,Math.min(LH.length-1,i)); const lh=LH[lhi]; dense=lh<1.5; applyType();
     lsSet("lh",lhi); if(relay) relayout(); }
   function setDense(on,relay){ setLine(on?1:3,relay); }
-  function renderSettings(){
+  /* settings: a menu of kinds, each kind on its own screen */
+  const SETK=[
+    ["display","תצוגה","גודל אותיות, ריווח, ניקוד, מראי מקום, רש״י, יישור","Aa"],
+    ["font","גופן","בחירת גופן, וגופן משלך","א"],
+    ["plan","תוכנית לימוד","הקצב, \"מה למדת?\", עריכת התוכנית","ד"],
+    ["notify","תזכורות","שעות, ימים, מיפוי בערב","◷"],
+    ["account","חשבון וסנכרון","כניסה, סנכרון בין המכשירים, גרסה","☁"],
+    ["transfer","העברת נתונים","העתקה והדבקה, או קובץ","⇄"],
+    ["about","אודות","מקורות הטקסט והרישיונות","ℹ"]];
+  function renderSettings(view){
     panel.innerHTML="";
-    panel.append(h("h2",{id:"panelTitle"},"הגדרות"));
+    const web=window.BABLI_WEB&&window.BABLI_WEB.sections?window.BABLI_WEB.sections():{};
+    if(!view){
+      panel.append(h("h2",{id:"panelTitle"},"הגדרות"));
+      panel.append(h("div",{class:"setmenu"},SETK.filter(([k])=>!(k==="notify"||k==="account")||web[k]).map(([k,t,d,ic])=>
+        h("button",{class:"setitem",onclick:()=>renderSettings(k)},h("span",{class:"si"},ic),h("span",{class:"st2"},h("b",{},t),h("span",{class:"note"},d)),h("span",{class:"sa"},"‹")))));
+      panel.append(h("div",{class:"row"},h("button",{class:"ghost spacer",onclick:closePanel},"סגירה")));
+      return;
+    }
+    const kind=SETK.find(x=>x[0]===view);
+    panel.append(h("div",{class:"sethead"},h("button",{class:"ghost",onclick:()=>renderSettings()},"› הגדרות"),h("h2",{id:"panelTitle"},kind?kind[1]:"")));
+    const done=()=>{ panel.querySelectorAll(".block>h3").forEach(x=>{ if(kind&&x.textContent.trim()===kind[1]) x.remove(); }); panel.append(h("div",{class:"row"},h("button",{class:"ghost",onclick:()=>renderSettings()},"› חזרה להגדרות"),h("button",{class:"ghost spacer",onclick:closePanel},"סגירה"))); };
+    if(view==="notify"||view==="account"){ if(web[view]) panel.append(web[view]()); return done(); }
+    if(view==="transfer"){ panel.append(transferBlock()); return done(); }
+    if(view==="about"){ panel.append(h("p",{class:"note"},CREDITS)); return done(); }
     const sz=h("span",{style:"min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums"},String(size));
-    panel.append(h("div",{class:"block"},h("h3",{},"תצוגה"),
+    if(view==="display") panel.append(h("div",{class:"block"},
       h("div",{class:"row"},h("span",{},"גודל אותיות"),
         h("button",{class:"icon",onclick:()=>{ setSize(size-(size<=17?1:2),true); sz.textContent=size; }},"א־"),sz,
         h("button",{class:"icon",onclick:()=>{ setSize(size+(size<=16?1:2),true); sz.textContent=size; }},"א+")),
@@ -1641,25 +1671,22 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
         ...[1,2,3].map(i=>h("button",{class:"rwb","aria-pressed":String(rw===i),onclick:e=>{ setRw(i,rashiOn); e.currentTarget.parentNode.querySelectorAll(".rwb").forEach(b=>b.setAttribute("aria-pressed",String(b===e.currentTarget))); }},RW[i-1])),
         h("span",{class:"note"},"פירוש רש״י באותיות רש״י; כבוי: באותיות רגילות")),
       h("div",{class:"row"},h("button",{"aria-pressed":String(justify),onclick:e=>{ setJustify(!justify,true); e.currentTarget.setAttribute("aria-pressed",String(justify)); }},"יישור דו־צדדי"),
-        h("span",{class:"note"},"שולי הטורים ישרים משני הצדדים")),
-      h("h3",{},"גופן"),
+        h("span",{class:"note"},"שולי הטורים ישרים משני הצדדים"))));
+    if(view==="font"){ panel.append(h("div",{class:"block"},
       h("div",{class:"fonts",role:"radiogroup","aria-label":"גופן"},Object.entries(FONTS).map(([k,v])=>h("button",{class:"fopt",role:"radio","aria-checked":String(k===fontKey),
         onclick:e=>{ const me=e.currentTarget; setFont(k,true); panel.querySelectorAll(".fopt").forEach(b=>b.setAttribute("aria-checked",String(b===me))); }},
         h("span",{class:"fname"},v[2]),
         h("span",{class:"fsample",style:"font-family:"+v[0]+",serif"},"תָּנוּ רַבָּנַן: הַמּוֹצִיא מֵחֲנוּת לְפַלְטֵיָא דֶּרֶךְ סְטָיו — חַיָּיב"),
         v[1]?h("span",{class:"fsample st",style:"font-family:"+v[1]+",serif"},"הוצאה מרשות היחיד לרשות הרבים"):null,
-        h("span",{class:"note"},v[3])))),
-      ));
-    panel.append(h("div",{class:"block"},h("h3",{},"תוכנית לימוד · מסכת "+TR.he),
+        h("span",{class:"note"},v[3])))))); if(web.font) panel.append(web.font()); }
+    if(view==="plan") panel.append(h("div",{class:"block"},h("h3",{},"מסכת "+TR.he),
       ST.plan?h("div",{},"3 דפים ביום · כ־"+fmtN(planAmt())+" מילים · היום: "+pctToday()+"%"+(streak()?" · רצף "+streak():"")):h("div",{class:"note"},"אין עדיין תוכנית"),
       h("div",{class:"row"},h("button",{"aria-pressed":String(askSum),onclick:e=>{ askSum=!askSum; lsSet("askSum",askSum); e.currentTarget.setAttribute("aria-pressed",String(askSum)); }},"\"מה למדת?\" אחרי ביס"),
         h("span",{class:"note"},"מה שתכתוב יוצג לך בתחילת הביס הבא")),
       h("div",{class:"row"},h("button",{class:"primary",onclick:()=>renderPlanForm()},ST.plan?"עריכת התוכנית":"יצירת תוכנית"))));
-    if(window.BABLI_WEB&&window.BABLI_WEB.blocks) for(const b of window.BABLI_WEB.blocks()) panel.append(b);
-    panel.append(transferBlock());
-    panel.append(h("div",{class:"row"},h("button",{class:"ghost spacer",onclick:closePanel},"סגירה")));
-    panel.append(h("p",{class:"note"},"נוסח מנוקד: מהדורת William Davidson בספריא (CC-BY-NC). ביאור: שטיינזלץ, מהדורת קורן (CC-BY-NC). רש״י: דפוס וילנא, דרך ספריא. חלוקת הסוגיות: לפי סימני הנקודתיים בדפוס וילנא."));
+    done();
   }
+  const CREDITS=("נוסח מנוקד: מהדורת William Davidson בספריא (CC-BY-NC). ביאור: שטיינזלץ, מהדורת קורן (CC-BY-NC). רש״י: דפוס וילנא, דרך ספריא. חלוקת הסוגיות: לפי סימני הנקודתיים בדפוס וילנא.");
 
   /* ---------- moving all data between versions of the app ---------- */
   function exportAll(){ const o={v:2,app:"babli-betur",t:{},p:{}};
