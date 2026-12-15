@@ -285,7 +285,7 @@
       h("div", { class: "row" }, tg, h("label", { class: "f" }, "משעה", fr), h("label", { class: "f" }, "עד שעה", to)));
     const ev = h("select", {}, hours(notifyCfg.eve ?? 21)); ev.onchange = () => { notifyCfg.eve = +ev.value; save(); };
     const et = h("button", { "aria-pressed": String(notifyCfg.eveOn !== false), onclick: () => { notifyCfg.eveOn = notifyCfg.eveOn === false; et.setAttribute("aria-pressed", String(notifyCfg.eveOn)); save(); } }, "מיפוי בערב");
-    box.append(h("div", { class: "note" }, "פעם ביום, בשעה שתבחר: הזמנה לתת כותרות וסיכומים לפסקאות של היום שעוד אין להן סיכום. לחיצה עליה פותחת אותן."),
+    box.append(h("div", { class: "note" }, "פעם ביום, בשעה שתבחר: הזמנה לתת כותרות וסיכומים לסוגיות של היום שעוד אין להן סיכום. לחיצה עליה פותחת אותן."),
       h("div", { class: "row" }, et, h("label", { class: "f" }, "בשעה", ev)));
     return box;
   }
@@ -325,7 +325,8 @@
     if (s.title && s.sugyaLeft) out.push("אתה בתוך " + q(s.title) + ". עוד כ־" + s.sugyaLeft + " מילים ותסיים את הסוגיה.");
     else if (s.title) out.push("אתה בתוך " + q(s.title) + ". ביס אחד ותתקדם בה.");
     if (s.nextMishna) out.push("היום מחכה לך משנה חדשה: " + q(s.nextMishna) + ". שטח חדש לכבוש.");
-    if (s.unmappedBehind >= 3) out.push(s.unmappedDaf >= 1 ? "כ־" + (s.unmappedDaf === 1 ? "דף" : s.unmappedDaf + " דפים") + " שלמדת לאחרונה עוד לא מופו. כמה דקות של מיפוי, והם שלך." : "מאחוריך " + s.unmappedBehind + " פסקאות שלמדת ועוד לא מיפית. כמה דקות של מיפוי, והן שלך.");
+    // one sugya at a time: the most recent one still waiting (a long count only discourages)
+    if (s.unmappedHead) out.push("הסוגיה " + q(s.unmappedHead) + " עוד מחכה לכותרת ולסיכום. כמה דקות, והיא שלך.");
     if (s.q) out.push("שאלה שהשארת פתוחה: " + q(s.q) + ". אולי ההמשך יענה.");
     if (s.next) out.push("הביס הבא נפתח ב־" + q(s.next));
     if (today && started && s.bitesLeft) out.push(s.pct + "% מהיום כבר מאחוריך. נשארו " + s.bitesLeft + (s.bitesLeft === 1 ? " ביס" : " ביסים") + ".");
@@ -359,7 +360,7 @@
           if (day.getDay() === 5 || await restDay(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1))) continue;
           if (dd === 0 && !rest && !s.unmapped) continue;
           const body = rest ? (day.getDay() === 6 ? "מוצאי שבת" : "מוצאי חג") + ": סמן עד היכן למדת, ותן כותרות וסיכומים למה שלמדת מהספר."
-            : dd === 0 ? "יש " + s.unmapped + (s.unmapped === 1 ? " פסקה" : " פסקאות") + " מהיום בלי סיכום. כמה דקות לכותרות ולסיכומים?" : "ערב טוב. כמה דקות לכותרות ולסיכומים של מה שלמדת היום?";
+            : dd === 0 ? (s.unmapped === 1 ? "סוגיה אחת מהיום" : s.unmapped + " סוגיות מהיום") + " עוד בלי סיכום. כמה דקות לכותרות ולסיכומים?" : "ערב טוב. כמה דקות לכותרות ולסיכומים של מה שלמדת היום?";
           evs.push({ id: 950 + dd, title: "בבלי · מיפוי", body,
             schedule: { at, allowWhileIdle: true }, channelId: "bites", smallIcon: "ic_stat_babli", extra: { map: 1 } });
         }

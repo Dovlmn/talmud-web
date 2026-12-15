@@ -496,7 +496,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
         const isFirst=fi===q.s[0]&&tokToG(a,u,w0)===q.s[1], isLast=fi===q.e[0]&&w1>=Math.min(endTok,words.length);
         const bnd=(w,lbl)=>'<span class="mbnd">'+lbl+' <span class="mb" data-w="'+w+'" data-d="-1" role="button" aria-label="משפט אחד מוקדם יותר">▲</span><span class="mb" data-w="'+w+'" data-d="1" role="button" aria-label="משפט אחד מאוחר יותר">▼</span><span class="mpk'+(q.pick===w?" on":"")+'" data-w="'+w+'" role="button">☝ מילה</span></span>';
         if(isFirst){ el.classList.add("mfirst"); const left=q.solo?0:leftCount();
-          pre='<span class="mtag"><span>✎ '+esc(q.title)+(q.solo?"":' · קטע '+q.n)+(left?" · עוד "+left+(left===1?" פסקה":" פסקאות"):"")+'</span><span class="mend-x bx2" role="button" aria-label="סיום המיפוי">✕</span></span>'+bnd("s","התחלה:")+pre; }
+          pre='<span class="mtag"><span>✎ '+esc(q.title)+(q.solo?"":' · קטע '+q.n)+(left?" · עוד "+left+(left===1?" סוגיה":" סוגיות"):"")+'</span><span class="mend-x bx2" role="button" aria-label="סיום המיפוי">✕</span></span>'+bnd("s","התחלה:")+pre; }
         if(isLast){ el.classList.add("mlast");
           const qs=pv(q.s), qe=pv(q.e), sm=cov().filter(c=>c[0]<=qe&&c[1]>=qs).map(c=>[NOTES[c[2]+":"+c[3]+":-1"][c[4]],c]);
           post+=bnd("e","סוף:")+(sm.length?'<span class="msums">'+sm.map(([n,c])=>'<span class="msum1" data-a="'+c[2]+'" data-u="'+c[3]+'" data-i="'+c[4]+'" role="button">'+esc(n.x)+'</span>').join("")+'</span>':"")
@@ -1179,8 +1179,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
       // a new mishna inside today's reading: new ground
       if(p&&SG){ const nm=SG.find(b=>b.k==="m"&&b.s>ST.pos&&b.s<p.to); if(nm){ const x=F[nm.s], t=gemaraTokens(x.a,x.u).filter(w=>!/^מתני['׳]$/.test(plain(w))).slice(0,7); out.nextMishna=t.join(" ")+"…"; } }
       // paragraphs read lately and still unmapped
-      let um=0, uw=0; for(let i=Math.max(0,ST.pos-1);i>=0&&near(i);i--){ const x=F[i]; if(gw(i)&&!isMapped(x.a,x.u)){ um++; uw+=x.w; } }
-      out.unmappedBehind=um; out.unmappedDaf=Math.round(uw/(amt/3)*2)/2;
+      let lo=ST.pos; while(lo>0&&near(lo-1)) lo--; out.unmappedBehind=sugyotUnmapped(lo,ST.pos);
+      // the most recent sugya still unmapped: its opening words
+      for(let i=ST.pos-1;i>=lo&&!out.unmappedHead;i--){ const x=F[i]; if(gw(i)&&!isMapped(x.a,x.u)){ const b=SG&&SU&&SU[i]!=null?SG[SU[i]]:null, y=F[b?b.s:i];
+        out.unmappedHead=gemaraTokens(y.a,y.u).filter(w=>!/^(מתני|גמ)['׳]$/.test(plain(w))).slice(0,6).join(" ")+"…"; } }
       // an open question from what I read lately
       for(let i=pos;i>=0&&near(i)&&!out.q;i--){ const x=F[i], m=notesAt(x.a,x.u); if(!m) continue; for(const [g,arr] of m){ const n=g>=0&&arr.find(n=>n.t==="q"); if(n){ out.q=n.x.length>100?n.x.slice(0,98)+"…":n.x; break; } } }
       out.daysLeft=Math.ceil(wordsBetween(ST.pos,F.length)/amt);
@@ -1387,15 +1389,16 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
   const sentEnd=P=>P[1]===gw(P[0])-1||/[.?!][\]")׳'”]*$/.test(gwText(P));
   function firstUncovered(P,hiF){ for(let q=P;q&&q[0]<hiF;q=nextP(q)) if(!covered(q)) return q; return null; }
   function lastUncovered(P,loF){ for(let q=P;q&&q[0]>=loF;q=prevP(q)) if(!covered(q)) return q; return null; }
-  function unmappedToday(){ const p=ST.plan&&ST.day&&ST.day.d===dayNum()?ST.day:null; if(!p) return 0; let n=0;
-    for(let f=p.from;f<Math.min(ST.pos,F.length);f++){ const x=F[f]; if(A[x.a][x.u][0]!=="h"&&!isMapped(x.a,x.u)) n++; } return n; }
+  // how much is unmapped, counted in sugyot (the source's paragraphs are often a line or two, too small to count)
+  function sugyotUnmapped(from,to){ const seen=new Set(); for(let f=Math.max(0,from);f<Math.min(to,F.length);f++){ const x=F[f]; if(gw(f)&&!isMapped(x.a,x.u)) seen.add(SU&&SU[f]!=null?SU[f]:"u"+f); } return seen.size; }
+  function unmappedToday(){ const p=ST.plan&&ST.day&&ST.day.d===dayNum()?ST.day:null; if(!p) return 0; return sugyotUnmapped(p.from,ST.pos); }
   /* mapping walk: go paragraph by paragraph in the text itself, framed, with "+ כותרת", "+ סיכום", "הבא" */
   var MAPQ=null;
   function unmappedIn(from,to){ const out=[]; for(let f=from;f<Math.min(to,F.length);f++){ const x=F[f]; if(A[x.a][x.u][0]!=="h"&&!isMapped(x.a,x.u)) out.push(f); } return out; }
-  // the span offered around an uncovered word: the uncovered run of its paragraph
-  function spanAt(P){ let s0=P, e0=P, q;
-    while((q=prevP(s0))&&q[0]===P[0]&&!covered(q)) s0=q;
-    while((q=nextP(e0))&&q[0]===P[0]&&!covered(q)) e0=q;
+  // the span offered around an uncovered word: the uncovered run of its sugya (narrow or widen it from there)
+  function spanAt(P){ let s0=P, e0=P, q; const blk=SU&&SU[P[0]]!=null?SU[P[0]]:null, same=f=>blk==null?f===P[0]:SU[f]===blk;
+    while((q=prevP(s0))&&same(q[0])&&!covered(q)) s0=q;
+    while((q=nextP(e0))&&same(q[0])&&!covered(q)) e0=q;
     return {s:s0,e:e0}; }
   // dir 1: forward over [lo,hi); dir -1: backward from hi down to lo (newest first)
   function startMapWalk(lo,hi,dir,title,after){
@@ -1404,10 +1407,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     closePanel(); if(BITE) endBite();
     MAPQ={lo,hi,dir,title,after,n:1,pick:null,...spanAt(P)}; gotoMap(); return true;
   }
-  function leftCount(){ if(!MAPQ) return 0; const q=MAPQ; let n=0;
-    if(q.dir>0){ for(let f=q.e[0]+1;f<Math.min(q.hi,F.length);f++){ const x=F[f]; if(gw(f)&&!isMapped(x.a,x.u)) n++; } }
-    else { for(let f=q.s[0]-1;f>=q.lo;f--){ const x=F[f]; if(gw(f)&&!isMapped(x.a,x.u)) n++; } }
-    return n; }
+  function leftCount(){ if(!MAPQ) return 0; const q=MAPQ;
+    return q.dir>0?sugyotUnmapped(q.e[0]+1,q.hi):sugyotUnmapped(q.lo,q.s[0]); }
   // show the span with a little of what comes before it, so it is read in context
   function gotoMap(){ const f=MAPQ.s[0], x=F[f], pvU=f>0?F[f-1]:null;
     if(MAPQ.s[1]===0&&pvU&&A[pvU.a][pvU.u][0]!=="h"){
