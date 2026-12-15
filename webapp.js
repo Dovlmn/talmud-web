@@ -251,8 +251,11 @@
   function openMapSoon() {
     let n = 0; const t = setInterval(() => { n++; if (ctx && ctx.status().plan !== undefined) { clearInterval(t); setTimeout(() => { try { ctx.openMap(); } catch (e) {} }, 800); } if (n > 40) clearInterval(t); }, 500);
   }
-  function openBiteSoon() {
-    let n = 0; const t = setInterval(() => { n++; try { ctx && ctx.openBite(); } catch (e) {} if (document.querySelector(".u.bite") || n > 40) clearInterval(t); }, 500);
+  // opened from a reminder: the reminder's words come along, shown over the place to learn
+  function openBiteSoon(msg) {
+    let n = 0, sent = false; const t = setInterval(() => { n++;
+      if (!sent && ctx && ctx.status && ctx.status().plan) { sent = true; try { ctx.openBite(msg); } catch (e) {} }
+      if (sent || n > 40) clearInterval(t); }, 500);
   }
   async function setupPush() {
     const P = Push(); if (!P || !user || !fdb) return;
@@ -316,17 +319,20 @@
   // reminder texts: each one a different kind, built from where I am, what I wrote, what comes next
   function biteMessages(s, today, started) {
     const q = x => "«" + x + "»", out = [];
-    if (s.last) out.push("בפעם האחרונה למדת: " + q(s.last) + ". בוא נמשיך.");
-    if (s.next) out.push("הביס הבא נפתח ב־" + q(s.next));
-    if (s.title) out.push("אתה בסוגיה " + q(s.title) + ". ביס אחד, כמה דקות?");
+    // built only on what is recent: the summary of the bite just finished, the sugya I am in, what is still unmapped behind me
+    if (s.last) out.push("בביס האחרון סיכמת: " + q(s.last) + ". בוא נמשיך משם.");
+    if (s.lastMap) out.push("הסיכום שלך מהקטע הקודם: " + q(s.lastMap) + ". ומה הלאה?");
+    if (s.title && s.sugyaLeft) out.push("אתה בתוך " + q(s.title) + ". עוד כ־" + s.sugyaLeft + " מילים ותסיים את הסוגיה.");
+    else if (s.title) out.push("אתה בתוך " + q(s.title) + ". ביס אחד ותתקדם בה.");
+    if (s.nextMishna) out.push("היום מחכה לך משנה חדשה: " + q(s.nextMishna) + ". שטח חדש לכבוש.");
+    if (s.unmappedBehind >= 3) out.push(s.unmappedDaf >= 1 ? "כ־" + (s.unmappedDaf === 1 ? "דף" : s.unmappedDaf + " דפים") + " שלמדת לאחרונה עוד לא מופו. כמה דקות של מיפוי, והם שלך." : "מאחוריך " + s.unmappedBehind + " פסקאות שלמדת ועוד לא מיפית. כמה דקות של מיפוי, והן שלך.");
     if (s.q) out.push("שאלה שהשארת פתוחה: " + q(s.q) + ". אולי ההמשך יענה.");
+    if (s.next) out.push("הביס הבא נפתח ב־" + q(s.next));
     if (today && started && s.bitesLeft) out.push(s.pct + "% מהיום כבר מאחוריך. נשארו " + s.bitesLeft + (s.bitesLeft === 1 ? " ביס" : " ביסים") + ".");
     if (today && !started) out.push("עוד לא התחלת היום. הביס הראשון הוא הכי קשה, ואחריו זה זורם.");
-    if (s.biteWords) out.push("ביס אחד: בערך " + s.biteWords + " מילים. פחות מכוס קפה.");
     if (s.streak >= 2) out.push("רצף של " + s.streak + " ימים. שווה לשמור עליו.");
     if (s.daysLeft && s.daysLeft <= 30) out.push("עוד כ־" + s.daysLeft + " ימים לסיום מסכת " + (s.he || "") + ".");
     if (s.lagDays) out.push("אתה מאחור בכ־" + s.lagDays + (s.lagDays === 1 ? " יום" : " ימים") + ". כל ביס מקטין את הפער.");
-    if (s.where) out.push("מחכה לך ב" + s.where + ". נמשיך משם?");
     return out.length ? out : ["ביס אחד קטן?"];
   }
   async function scheduleLocal(s) {
@@ -334,7 +340,7 @@
     try {
       if (!lnReady) {
         lnReady = true;
-        L.addListener("localNotificationActionPerformed", (e) => { const x = e && e.notification && e.notification.extra; if (x && x.map) openMapSoon(); else openBiteSoon(); });
+        L.addListener("localNotificationActionPerformed", (e) => { const x = e && e.notification && e.notification.extra; if (x && x.map) openMapSoon(); else openBiteSoon(x && x.msg); });
         try { await L.createChannel({ id: "bites", name: "ביסים", description: "תזכורת לביס הבא כשקריאת היום עוד לא הושלמה", importance: 4, vibration: true }); } catch (e) {}
         let p = await L.checkPermissions(); if (p.display !== "granted") p = await L.requestPermissions();
       }
@@ -378,7 +384,7 @@
           const msgs = biteMessages(s, dd === 0, started), firstOfDay = !out.some(o => new Date(o.schedule.at).getDate() === d.getDate());
           const body = firstOfDay && s.lagDays && dd > 0 ? "בוקר טוב. " + (msgs.find(m => m.includes("מאחור")) || msgs[0]) : msgs[(rot++) % msgs.length];
           out.push({ id: id++, title: "בבלי" + (s.where ? " · " + s.where : ""), body,
-            schedule: { at: d, allowWhileIdle: true }, channelId: "bites", smallIcon: "ic_stat_babli", extra: { bite: 1 } });
+            schedule: { at: d, allowWhileIdle: true }, channelId: "bites", smallIcon: "ic_stat_babli", extra: { bite: 1, msg: body } });
         }
       }
       if (out.length) await L.schedule({ notifications: out });
@@ -436,6 +442,7 @@
     // the same, by kind, for the settings screens
     sections() { return { account: accountBlock, notify: notifyBlock, font: fontBlock }; },
     // what the next reminders would say (for checking)
+    openFromReminder(msg) { openBiteSoon(msg); },
     sampleMessages() { if (!ctx) return []; const st = ctx.status(); return biteMessages(st, true, st.pct > 0); },
     fullscreen(on) { if (!isNative()) return false; setFs(on); return true; },
     progress

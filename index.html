@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261213065319";</script>
+<script>window.BABLI_BUILD="20261215194942";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -204,6 +204,10 @@ button:disabled{opacity:.4;cursor:default}
 .w.wdmove{background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:3px}
 .u.wdtgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:4px}
 .planend{margin-top:6px}
+/* arriving from a reminder: its words on top of the place to learn */
+#arrive{position:fixed;z-index:8;inset-inline:12px;top:calc(10px + env(safe-area-inset-top,0px));max-width:40rem;margin-inline:auto;background:var(--paper);
+  border:2px solid var(--gold);border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgb(0 0 0 / .22);font-family:var(--ui)}
+#arrive .am{font-size:1.02rem;line-height:1.5;margin-bottom:8px}
 .setmenu{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
 .setitem{display:flex;align-items:center;gap:12px;text-align:start;padding:10px 12px;border-radius:12px;min-height:56px}
 .setitem .si{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-weight:700}
@@ -1181,20 +1185,32 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     if(!A||!ST.plan) return base;
     const out={...base, pct:pctToday(), streak:streak(), unmapped:unmappedToday(), he:TR.he};
     try{
-      const p=todayPortion(), size=biteSize();
+      const p=todayPortion(), size=biteSize(), amt=planAmt(), pos=Math.min(ST.pos,F.length-1);
       if(p&&ST.pos<p.to) out.bitesLeft=Math.max(1,Math.round((wordsBetween(ST.pos,p.to)-(ST.posG||0))/size));
       out.biteWords=size;
-      const s0=lastSummary(); if(s0&&s0.x) out.last=s0.x.length>110?s0.x.slice(0,108)+"…":s0.x;
+      // "recent" = what I read in about the last day and a half
+      const near=f=>f<=ST.pos&&wordsBetween(f,ST.pos)<=amt*1.5;
+      // the summary of the bite just finished (it ends where I am, and was written today or yesterday)
+      const s0=lastSummary(); if(s0&&s0.x&&s0.t!=null&&s0.t<=ST.pos&&wordsBetween(s0.t,ST.pos)<=size*2&&(s0.d==null||today()-s0.d<=1)) out.last=s0.x.length>110?s0.x.slice(0,108)+"…":s0.x;
+      // a span summary that ends right behind me
+      const v=pv([ST.pos,ST.posG||0]); let best=null; for(const c of cov()) if(c[1]<v&&near(c[6])&&(!best||c[1]>best[1])) best=c;
+      if(best){ const n=NOTES[best[2]+":"+best[3]+":-1"][best[4]]; if(n&&n.x) out.lastMap=n.x.length>110?n.x.slice(0,108)+"…":n.x; }
       const f=F[ST.pos]; if(f){ const t=gemaraTokens(f.a,f.u).slice(ST.posG||0); let line=[];
         for(const w of t){ line.push(w); if(/[.?!:]$/.test(w)&&line.length>=3) break; if(line.length>=14){ line.push("…"); break; } }
         out.next=line.join(" "); out.where=amudName(f.a); }
-      // the nearest title of mine at or before the reading place
-      for(let i=Math.min(ST.pos,F.length-1);i>=Math.max(0,ST.pos-80)&&!out.title;i--){ const x=F[i], m=notesAt(x.a,x.u); if(!m) continue;
-        for(const [g,arr] of [...m].sort((a,b)=>b[0]-a[0])){ if(g<0) continue; const t=arr.find(n=>n.t==="b"); if(t){ out.title=t.x; break; } } }
-      // an open question from what I learned lately
-      const qs=[]; for(let i=Math.max(0,ST.pos-150);i<Math.min(ST.pos,F.length);i++){ const x=F[i], m=notesAt(x.a,x.u); if(!m) continue; for(const [g,arr] of m) if(g>=0) arr.forEach(n=>{ if(n.t==="q") qs.push(n.x); }); }
-      if(qs.length) out.q=qs[qs.length-1].length>100?qs[qs.length-1].slice(0,98)+"…":qs[qs.length-1];
-      const amt=planAmt(); out.daysLeft=Math.ceil(wordsBetween(ST.pos,F.length)/amt);
+      // my title for the sugya I am in: the nearest one behind me, inside this sugya and recent
+      const sgi=SU&&SU[pos], blk=SG&&sgi!=null?SG[sgi]:null;
+      for(let i=pos;i>=0&&near(i)&&(!blk||i>=blk.s-1)&&!out.title;i--){ const x=F[i], m=notesAt(x.a,x.u); if(!m) continue;
+        for(const [g,arr] of [...m].sort((a,b)=>b[0]-a[0])){ if(g<0||(i===ST.pos&&g>(ST.posG||0))) continue; const t=arr.find(n=>n.t==="b"); if(t){ out.title=t.x; break; } } }
+      if(blk&&blk.e>ST.pos){ const w=wordsBetween(ST.pos,blk.e)-(ST.posG||0); if(w>0&&w<amt) out.sugyaLeft=fmtN(Math.round(w/10)*10||w); }
+      // a new mishna inside today's reading: new ground
+      if(p&&SG){ const nm=SG.find(b=>b.k==="m"&&b.s>ST.pos&&b.s<p.to); if(nm){ const x=F[nm.s], t=gemaraTokens(x.a,x.u).filter(w=>!/^מתני['׳]$/.test(plain(w))).slice(0,7); out.nextMishna=t.join(" ")+"…"; } }
+      // paragraphs read lately and still unmapped
+      let um=0, uw=0; for(let i=Math.max(0,ST.pos-1);i>=0&&near(i);i--){ const x=F[i]; if(gw(i)&&!isMapped(x.a,x.u)){ um++; uw+=x.w; } }
+      out.unmappedBehind=um; out.unmappedDaf=Math.round(uw/(amt/3)*2)/2;
+      // an open question from what I read lately
+      for(let i=pos;i>=0&&near(i)&&!out.q;i--){ const x=F[i], m=notesAt(x.a,x.u); if(!m) continue; for(const [g,arr] of m){ const n=g>=0&&arr.find(n=>n.t==="q"); if(n){ out.q=n.x.length>100?n.x.slice(0,98)+"…":n.x; break; } } }
+      out.daysLeft=Math.ceil(wordsBetween(ST.pos,F.length)/amt);
       const st=planStatus(); if(st&&st.diff<-amt*0.5) out.lagDays=Math.max(1,Math.round(-st.diff/amt));
     }catch(e){}
     return out;
@@ -1286,6 +1302,18 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     const f=F[b.from]; layoutAt({a:f.a,u:f.u,w:b.fromG?gToTok(f.a,f.u,b.fromG):0});
   }
   function endBite(){ BITE=null; flow.classList.remove("biteon"); }
+  async function arrive(msg){
+    if(!msg) return jumpToday();
+    const wasC=compact; if(!wasC){ setCompact(true); }
+    await jumpToday();
+    const old=document.getElementById("arrive"); if(old) old.remove();
+    const end=goC=>{ bar.remove(); if(!wasC&&!goC) keepPlace(()=>setCompact(false)); };
+    const bar=h("div",{id:"arrive",role:"dialog","aria-label":"תזכורת"},h("div",{class:"am"},msg),
+      h("div",{class:"row"},h("button",{class:"primary",onclick:()=>end(false)},"להתחיל ←"),
+        h("button",{class:"ghost",onclick:()=>end(true)},"להישאר בתצוגה הצפופה"),
+        h("button",{class:"ghost spacer",onclick:()=>{ end(false); endBite(); keepPlace(); }},"אחר כך")));
+    document.body.append(bar);
+  }
   async function jumpToday(){
     if(!ST.plan){
       const k=await findPlanTr();
@@ -1815,7 +1843,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
   window.addEventListener("hashchange",()=>{ const x=parseHashFull(); if(!x) return;
     if(x.tr!==TR.key) loadTractate(x.tr,x.a); });
   if(window.BABLI_WEB&&window.BABLI_WEB.init) window.BABLI_WEB.init({h,FONTS,setFont,fontKey:()=>fontKey,relayout,toast,
-    reinit:()=>{ prefsDone=false; if(A) storeP=initStore(); }, openBite:()=>{ if(A) jumpToday(); },
+    reinit:()=>{ prefsDone=false; if(A) storeP=initStore(); }, openBite:msg=>{ if(A) arrive(msg); },
     openMap:()=>{ if(A) openEveningMap(); },
     status:()=>notifStatus()});
   loadTractList().then(()=>{ const hx=parseHashFull(); loadTractate(hx?hx.tr:lsGet("tr","shabbat"),hx?hx.a:null); });
