@@ -266,7 +266,7 @@
         try { await fdb.doc("data/users/" + user.uid + "/devices").collection("list").doc(t.value.slice(-40).replace(/[^\w-]/g, "_"))
           .set({ token: t.value, t: Date.now(), platform: "android" }); } catch (e) {}
       });
-      P.addListener("pushNotificationActionPerformed", () => openBiteSoon());
+      P.addListener("pushNotificationActionPerformed", (e) => { const d = e && e.notification && e.notification.data; openBiteSoon(d && d.msg); });
       try { await P.createChannel({ id: "bites", name: "ביסים", description: "תזכורת לביס הבא כשקריאת היום עוד לא הושלמה", importance: 4, vibration: true }); } catch (e) {}
     }
     if (notifyCfg.on === false) return;
