@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261215195401";</script>
+<script>window.BABLI_BUILD="20261215202821";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -1156,10 +1156,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
 
   const today=()=>dayNum();
   /* ---------- daily reading: a fixed pace of 3 dapim a day, counted in words (the tractate's average daf × 3),
-     so every day is the same size; read in bites of 1/16 of the day ---------- */
+     so every day is the same size; read in bites of 1/8 of the day ---------- */
   const wordsBetween=(a,b)=>{ let s=0; for(let i=a;i<b&&i<F.length;i++) s+=F[i].w; return s; };
   function planAmt(){ const n=A.filter(Boolean).length; return Math.round(wordsBetween(0,F.length)/(n/2)*3); }
-  const biteSize=()=>Math.round(planAmt()/16);
+  const biteSize=()=>Math.round(planAmt()/8);
   // today's reading is fixed when the day starts (from wherever the reader is), so bites never move its end
   function todayPortion(){
     if(!ST.plan) return null;
