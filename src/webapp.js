@@ -283,6 +283,17 @@
     const tg = h("button", { "aria-pressed": String(notifyCfg.on !== false), onclick: () => { notifyCfg.on = notifyCfg.on === false; tg.setAttribute("aria-pressed", String(notifyCfg.on)); save(); if (notifyCfg.on) setupPush(); } }, "תזכורות");
     box.append(h("div", { class: "note" }, "כל עוד קריאת היום לא הושלמה: תזכורת כל שעתיים, ולחיצה עליה פותחת את הביס הבא. לא בשבת ובחג, ולא בערב שבת וערב חג אחרי 14:00."),
       h("div", { class: "row" }, tg, h("label", { class: "f" }, "משעה", fr), h("label", { class: "f" }, "עד שעה", to)));
+    const F = FS();
+    if (F) {
+      const st = h("div", { class: "note" }, "");
+      const fsRow = h("div", { class: "row" });
+      const check = async () => { let ok = true; try { ok = (await F.status()).allowed; } catch (e) {}
+        st.textContent = ok ? "✓ התזכורות נפתחות על כל המסך כשהטלפון נעול, כמו תזכורות של היומן." : "כדי שהתזכורות ייפתחו על כל המסך, צריך לאשר פעם אחת “התראות במסך מלא” בהגדרות הטלפון.";
+        fsRow.innerHTML = ""; if (!ok) fsRow.append(h("button", { class: "primary", onclick: () => F.openSettings().catch(() => {}) }, "לאשר מסך מלא")); };
+      check(); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.isConnected) check(); });
+      box.append(st, fsRow);
+      box.append(h("div", { class: "row" }, h("button", { class: "ghost", onclick: () => F.snooze({ minutes: 1, title: "בבלי", body: (biteMessages(ctx.status(), true, ctx.status().pct > 0) || ["ביס אחד קטן?"])[0] }).then(() => ctx.toast && ctx.toast("תזכורת לדוגמה תגיע בעוד דקה. אפשר לנעול את הטלפון.")).catch(() => {}) }, "תזכורת לדוגמה בעוד דקה")));
+    }
     const ev = h("select", {}, hours(notifyCfg.eve ?? 21)); ev.onchange = () => { notifyCfg.eve = +ev.value; save(); };
     const et = h("button", { "aria-pressed": String(notifyCfg.eveOn !== false), onclick: () => { notifyCfg.eveOn = notifyCfg.eveOn === false; et.setAttribute("aria-pressed", String(notifyCfg.eveOn)); save(); } }, "מיפוי בערב");
     box.append(h("div", { class: "note" }, "פעם ביום, בשעה שתבחר: הזמנה לתת כותרות וסיכומים לסוגיות של היום שעוד אין להן סיכום. לחיצה עליה פותחת אותן."),
@@ -307,6 +318,10 @@
   /* ---------- reminders scheduled on the phone itself (reliable, no server): every two hours inside the chosen hours,
      from two hours after the last time the app was used; none once today is done, none on Shabbat and Yom Tov ---------- */
   const LN = () => isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+  // the full-screen reminders (APK 1.0.10 and later): they open over the lock screen, like calendar alerts
+  const FS = () => isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.FullScreen;
+  const skipDay = () => { try { return localStorage.getItem("babli-skipday") || ""; } catch (e) { return ""; } };
+  const dayKey = d => d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
   let hebcal = null, lnReady = false;
   async function restDay(date) {
     if (date.getDay() === 6) return true;
@@ -370,7 +385,7 @@
       const from = notifyCfg.from ?? 7, to = notifyCfg.to ?? 22, now = new Date(), out = []; let id = 900, rot = Math.floor(Math.random() * 7);
       for (let dd = 0; dd < 3; dd++) {
         const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dd);
-        if (dd === 0 && s.pct >= 100) continue;
+        if (dd === 0 && (s.pct >= 100 || skipDay() === dayKey(day))) continue;
         if (await restDay(day)) continue;
         const eve = day.getDay() === 5 || await restDay(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
         const end = Math.min(to, eve ? 14 : 24);
@@ -388,10 +403,14 @@
             schedule: { at: d, allowWhileIdle: true }, channelId: "bites", smallIcon: "ic_stat_babli", extra: { bite: 1, msg: body } });
         }
       }
+      const F = FS();
+      if (F) { await F.schedule({ items: out.map(o => ({ id: o.id, at: o.schedule.at.getTime(), title: o.title, body: o.body })) }); return; }
       if (out.length) await L.schedule({ notifications: out });
     } catch (e) { console.warn(e); }
   }
   async function launchedFromWidget() {
+    const F = FS();
+    if (F) { try { const r = await F.consumeLaunch(); if (r && r.msg != null) { openBiteSoon(r.msg || "ביס אחד קטן?"); return; } } catch (e) {} }
     const W = Widget(); if (!W) return;
     try { const r = await W.consumeLaunch(); if (r && r.bite) openBiteSoon(); } catch (e) {}
   }
@@ -444,6 +463,9 @@
     sections() { return { account: accountBlock, notify: notifyBlock, font: fontBlock }; },
     // what the next reminders would say (for checking)
     openFromReminder(msg) { openBiteSoon(msg); },
+    canSnooze() { return !!FS(); },
+    snooze(min, msg) { const F = FS(); if (F) F.snooze({ minutes: min, title: "בבלי", body: msg || "ביס אחד קטן?" }).catch(() => {}); },
+    skipToday() { try { localStorage.setItem("babli-skipday", dayKey(new Date())); } catch (e) {} if (ctx) scheduleLocal(ctx.status()); },
     sampleMessages() { if (!ctx) return []; const st = ctx.status(); return biteMessages(st, true, st.pct > 0); },
     fullscreen(on) { if (!isNative()) return false; setFs(on); return true; },
     progress
