@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261215204942";</script>
+<script>window.BABLI_BUILD="20261215205118";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -1352,7 +1352,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     else if(s.title) chips.push(h("span",{class:"chip"},"אתה בסוגיה: «"+(s.title.length>30?s.title.slice(0,29)+"…":s.title)+"»"));
     const C=2*Math.PI*40, ring=document.createElementNS("http://www.w3.org/2000/svg","svg"); ring.setAttribute("viewBox","0 0 92 92");
     ring.innerHTML='<circle cx="46" cy="46" r="40" fill="none" stroke="#3a5868" stroke-width="9"/><circle cx="46" cy="46" r="40" fill="none" stroke="#e0a030" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+C+'" style="transition:stroke-dashoffset 1.1s ease .3s"/>';
-    const tx=arriveText(), card=h("div",{class:"card"},h("div",{class:"ch"},h("span",{},BITE?amudName(F[BITE.from].a):""),h("span",{},"מצב צפוף")),
+    const tx=arriveText(), card=h("div",{class:"card"},h("div",{class:"ch"},h("span",{},BITE?amudName(F[BITE.from].a):"")),
       tx?h("div",{class:"ctext"},tx.before?h("span",{class:"dim"},"…"+tx.before+" "):null,
         h("span",{class:"bbox"},h("span",{class:"bl"},"✦ הביס שלך · "+(BITE.w)+" מילים"),tx.bite),
         tx.after?h("span",{class:"dim"},tx.after+"…"):null):null);
