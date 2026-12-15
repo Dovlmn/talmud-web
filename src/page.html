@@ -1169,7 +1169,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
       const v=pv([ST.pos,ST.posG||0]); let best=null; for(const c of cov()) if(c[1]<v&&near(c[6])&&(!best||c[1]>best[1])) best=c;
       if(best){ const n=NOTES[best[2]+":"+best[3]+":-1"][best[4]]; if(n&&n.x) out.lastMap=n.x.length>110?n.x.slice(0,108)+"…":n.x; }
       const f=F[ST.pos]; if(f){ const t=gemaraTokens(f.a,f.u).slice(ST.posG||0); let line=[];
-        for(const w of t){ line.push(w); if(/[.?!:]$/.test(w)&&line.length>=3) break; if(line.length>=14){ line.push("…"); break; } }
+        for(const w of t){ line.push(w); if((/[.?!]$/.test(w)&&line.length>=3)||(/:$/.test(w)&&line.length>=8)) break; if(line.length>=14){ line.push("…"); break; } }
         out.next=line.join(" "); out.where=amudName(f.a); }
       // my title for the sugya I am in: the nearest one behind me, inside this sugya and recent
       const sgi=SU&&SU[pos], blk=SG&&sgi!=null?SG[sgi]:null;
