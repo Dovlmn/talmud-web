@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261215202821";</script>
+<script>window.BABLI_BUILD="20261215202918";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -1340,7 +1340,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     // every fourth bite: a moment to give titles and summaries to the last four
     if(ST.mapF==null||ST.mapF>b.from) ST.mapF=b.from;
     ST.mapQ=(ST.mapQ||0)+1;
-    let mapR=null; if(ST.mapQ>=MAPN){ mapR={from:ST.mapF,to:ST.pos}; ST.mapQ=0; ST.mapF=null; }
+    // mapping is offered in the evening only (not after every few bites)
+    const mapR=null; if(ST.mapQ>=MAPN){ ST.mapQ=0; ST.mapF=null; }
     save(); refreshBadge();
     const last=[...flow.querySelectorAll(".u.blast")].pop();
     flow.querySelectorAll(".u.bite").forEach(e=>e.classList.add("bdone"));

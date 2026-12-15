@@ -1313,7 +1313,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     // every fourth bite: a moment to give titles and summaries to the last four
     if(ST.mapF==null||ST.mapF>b.from) ST.mapF=b.from;
     ST.mapQ=(ST.mapQ||0)+1;
-    let mapR=null; if(ST.mapQ>=MAPN){ mapR={from:ST.mapF,to:ST.pos}; ST.mapQ=0; ST.mapF=null; }
+    // mapping is offered in the evening only (not after every few bites)
+    const mapR=null; if(ST.mapQ>=MAPN){ ST.mapQ=0; ST.mapF=null; }
     save(); refreshBadge();
     const last=[...flow.querySelectorAll(".u.blast")].pop();
     flow.querySelectorAll(".u.bite").forEach(e=>e.classList.add("bdone"));
