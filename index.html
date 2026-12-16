@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261215205118";</script>
+<script>window.BABLI_BUILD="20261216051422";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -205,11 +205,13 @@ button:disabled{opacity:.4;cursor:default}
 .u.wdtgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:4px}
 .planend{margin-top:6px}
 /* arriving from a reminder: a full-screen invitation with the place to learn in compact form, the bite framed in gold */
-#arrive{position:fixed;z-index:30;inset:0;overflow:auto;background:#1b3a4b;color:#eef1f2;font-family:var(--ui);
+#arrive{position:fixed;z-index:30;inset:0;overflow:auto;box-sizing:border-box;background:#1b3a4b;color:#eef1f2;font-family:var(--ui);
   padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px));animation:arrIn .35s ease}
 @keyframes arrIn{from{opacity:0}to{opacity:1}}
 #arrive .fsr{max-width:30rem;height:100%;margin-inline:auto;display:flex;flex-direction:column;gap:12px}
-#arrive .ahd{display:flex;justify-content:space-between;color:#a9bcc6;font-size:.95rem}
+#arrive .ahd{display:flex;justify-content:space-between;align-items:center;color:#a9bcc6;font-size:.95rem}
+#arrive .ar{display:flex;align-items:center;gap:12px}
+#arrive .ax{background:rgb(255 255 255 / .1);border:0;color:#fff;width:38px;height:38px;min-height:0;border-radius:50%;font-size:1.1rem;line-height:1;padding:0;display:grid;place-items:center}
 #arrive .top{display:flex;align-items:center;gap:14px}
 #arrive .ring{flex:none;width:96px;height:96px;position:relative}
 #arrive .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -221,7 +223,7 @@ button:disabled{opacity:.4;cursor:default}
 #arrive .chips{display:flex;flex-wrap:wrap;gap:8px}
 #arrive .chip{background:#27495b;border-radius:99px;padding:6px 14px;font-size:.92rem;font-weight:700;color:#fff}
 #arrive .chip em{font-style:normal;color:#e0a030}
-#arrive .card{background:#f6f5f0;color:#222;border-radius:22px;padding:12px 14px 14px;flex:1 1 0;min-height:9rem;overflow:hidden;position:relative}
+#arrive .card{background:#f6f5f0;color:#222;border-radius:22px;padding:12px 14px 14px;flex:1 1 0;min-height:5rem;overflow:hidden;position:relative}
 #arrive .card .ch{display:flex;justify-content:space-between;font-size:.82rem;font-weight:700;color:#6a747d;margin-bottom:6px}
 #arrive .ctext{font-family:var(--gfont);font-size:1rem;line-height:1.6}
 #arrive .ctext .dim{color:#9aa1a6}
@@ -1360,18 +1362,19 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     const later=[];
     if(W&&W.canSnooze&&W.canSnooze()){
       later.push(h("button",{onclick:()=>{ W.snooze(20,msg); close(); endBite(); keepPlace(); toast("אזכיר בעוד 20 דקות",null,null,2500); }},"עוד 20 דקות"),
-        h("button",{onclick:()=>{ W.skipToday(); close(); endBite(); keepPlace(); toast("בסדר, היום בלי תזכורות נוספות",null,null,2800); }},"היום לא"));
-    } else later.push(h("button",{onclick:()=>{ close(); endBite(); keepPlace(); }},"אחר כך"));
+        h("button",{onclick:()=>{ W.snooze(60,msg); close(); endBite(); keepPlace(); toast("אזכיר בעוד שעה",null,null,2500); }},"עוד שעה"));
+    }
+    const dismiss=()=>{ close(); endBite(); keepPlace(); };
     const tm=new Date(), clock=String(tm.getHours()).padStart(2,"0")+":"+String(tm.getMinutes()).padStart(2,"0");
     const bar=h("div",{id:"arrive",role:"dialog","aria-label":"תזכורת לימוד"},
       h("div",{class:"fsr"},
-        h("div",{class:"ahd"},h("span",{},"בבלי · מסכת "+TR.he),h("span",{},clock)),
+        h("div",{class:"ahd"},h("span",{},"בבלי · מסכת "+TR.he),h("span",{class:"ar"},clock,h("button",{class:"ax","aria-label":"סגירה",onclick:dismiss},"✕"))),
         h("div",{class:"top"},h("div",{class:"ring"},ring,h("b",{},pct+"%",h("small",{},"מהיום"))),h("div",{class:"hd"},head)),
         h("div",{class:"am"},msg),
         chips.length?h("div",{class:"chips"},chips):null,
         card,
         h("button",{class:"go",onclick:close},"להתחיל ביס · "+mins+" דקות ←"),
-        h("div",{class:"later"},later)));
+        later.length?h("div",{class:"later"},later):null));
     document.body.append(bar);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{ const c=ring.querySelectorAll("circle")[1]; if(c) c.style.strokeDashoffset=String(C*(1-Math.min(100,pct)/100)); }));
   }
