@@ -465,6 +465,8 @@
     openFromReminder(msg) { openBiteSoon(msg); },
     canSnooze() { return !!FS(); },
     snooze(min, msg) { const F = FS(); if (F) F.snooze({ minutes: min, title: "בבלי", body: msg || "ביס אחד קטן?" }).catch(() => {}); },
+    // back to the phone's home screen (the app stays in the background)
+    minimize() { const A = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.App; if (A && A.minimizeApp) A.minimizeApp().catch(() => {}); },
     skipToday() { try { localStorage.setItem("babli-skipday", dayKey(new Date())); } catch (e) {} if (ctx) scheduleLocal(ctx.status()); },
     sampleMessages() { if (!ctx) return []; const st = ctx.status(); return biteMessages(st, true, st.pct > 0); },
     fullscreen(on) { if (!isNative()) return false; setFs(on); return true; },

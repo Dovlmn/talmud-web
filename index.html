@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BABLI_BUILD="20261216051422";</script>
+<script>window.BABLI_BUILD="20261216104730";</script>
 <script src="config.js"></script>
 <script src="webapp.js"></script>
 <style>
@@ -1361,8 +1361,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
     const close=()=>bar.remove();
     const later=[];
     if(W&&W.canSnooze&&W.canSnooze()){
-      later.push(h("button",{onclick:()=>{ W.snooze(20,msg); close(); endBite(); keepPlace(); toast("אזכיר בעוד 20 דקות",null,null,2500); }},"עוד 20 דקות"),
-        h("button",{onclick:()=>{ W.snooze(60,msg); close(); endBite(); keepPlace(); toast("אזכיר בעוד שעה",null,null,2500); }},"עוד שעה"));
+      later.push(h("button",{onclick:()=>{ W.snooze(20,msg); close(); endBite(); keepPlace(); toast("אזכיר בעוד 20 דקות",null,null,2500); if(W.minimize) setTimeout(()=>W.minimize(),700); }},"עוד 20 דקות"),
+        h("button",{onclick:()=>{ W.snooze(60,msg); close(); endBite(); keepPlace(); toast("אזכיר בעוד שעה",null,null,2500); if(W.minimize) setTimeout(()=>W.minimize(),700); }},"עוד שעה"));
     }
     const dismiss=()=>{ close(); endBite(); keepPlace(); };
     const tm=new Date(), clock=String(tm.getHours()).padStart(2,"0")+":"+String(tm.getMinutes()).padStart(2,"0");
