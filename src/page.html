@@ -375,7 +375,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85
   const hashOf=i=>daf(i)+(i%2?"b":"a");
   const plain=s=>s.replace(NIQ,"");
   const fmtN=n=>n.toLocaleString("he-IL");
-  function dayNum(d){ d=d||new Date(); return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5); }
+  // the learning day starts at 5:00: until then it is still the previous day (only for "now"; a given date is taken as is)
+  const DAY_START=5;
+  function dayNum(d){ d=d||new Date(Date.now()-DAY_START*3600e3); return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5); }
   const dayDate=n=>{ const d=new Date(n*864e5); return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); };
   // Hebrew dates in letters, the civil date after them in brackets: "כ״ד בכסלו תשפ״ז (24.12.2026)"
   function gem(n){ const L=[[400,"ת"],[300,"ש"],[200,"ר"],[100,"ק"],[90,"צ"],[80,"פ"],[70,"ע"],[60,"ס"],[50,"נ"],[40,"מ"],[30,"ל"],[20,"כ"],[10,"י"],[9,"ט"],[8,"ח"],[7,"ז"],[6,"ו"],[5,"ה"],[4,"ד"],[3,"ג"],[2,"ב"],[1,"א"]];

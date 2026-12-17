@@ -310,7 +310,7 @@
     const s = ctx.status(); if (!s.plan) return;          // only the tractate that holds the plan knows today's reading
     clearTimeout(schedT); schedT = setTimeout(() => scheduleLocal(s), 2000);
     const W = Widget(); if (!W) return;
-    const d = new Date(), day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    const d = new Date(Date.now() - 5 * 3600e3), day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     const key = [day, s.pct, s.streak].join("|"); if (key === wLast) return; wLast = key;
     W.update({ day, pct: s.pct, streak: s.streak, plan: true }).catch(() => {});
   }
@@ -383,9 +383,11 @@
       if (evs.length) await L.schedule({ notifications: evs });
       if (notifyCfg.on === false) return;
       const from = notifyCfg.from ?? 7, to = notifyCfg.to ?? 22, now = new Date(), out = []; let id = 900, rot = Math.floor(Math.random() * 7);
+      // the learning day starts at 5:00, so before then the status still speaks of yesterday's reading
+      const early = now.getHours() < 5;
       for (let dd = 0; dd < 3; dd++) {
-        const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dd);
-        if (dd === 0 && (s.pct >= 100 || skipDay() === dayKey(day))) continue;
+        const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dd), cur = dd === 0 && !early;
+        if (cur && (s.pct >= 100 || skipDay() === dayKey(day))) continue;
         if (await restDay(day)) continue;
         const eve = day.getDay() === 5 || await restDay(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
         const end = Math.min(to, eve ? 14 : 24);
@@ -395,9 +397,9 @@
           const hh = d.getHours() + d.getMinutes() / 60;
           if (hh < from) { t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), from).getTime() - 2 * 3600e3; continue; }
           if (hh >= end) break;
-          const started = dd === 0 && s.pct > 0;
+          const started = cur && s.pct > 0;
           // a different message each time (the first of the day mentions a missed day, if there is one)
-          const msgs = biteMessages(s, dd === 0, started), firstOfDay = !out.some(o => new Date(o.schedule.at).getDate() === d.getDate());
+          const msgs = biteMessages(s, cur, started), firstOfDay = !out.some(o => new Date(o.schedule.at).getDate() === d.getDate());
           const body = firstOfDay && s.lagDays && dd > 0 ? "בוקר טוב. " + (msgs.find(m => m.includes("מאחור")) || msgs[0]) : msgs[(rot++) % msgs.length];
           out.push({ id: id++, title: "בבלי" + (s.where ? " · " + s.where : ""), body,
             schedule: { at: d, allowWhileIdle: true }, channelId: "bites", smallIcon: "ic_stat_babli", extra: { bite: 1, msg: body } });
